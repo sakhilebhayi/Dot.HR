@@ -142,7 +142,7 @@ class HeaderSearch
 
         $query = LeaveRequest::query()->where('team_id', $team)
             ->with(['employee:id,first_name,last_name,deleted_at', 'leaveType:id,name'])
-            ->whereHas('employee', fn (Builder $e) => $e->withoutTrashed());
+            ->whereHas('employee', Employee::exceptRemoved(...));
 
         if ($access->isAdmin()) {
             $query->where(fn (Builder $w) => $w
@@ -197,7 +197,6 @@ class HeaderSearch
                 ->whereHas('user', fn (Builder $u) => $u->whereRaw('LOWER(name) LIKE ?', [$like]))
                 ->orWhereHas('vacancy', fn (Builder $v) => $v->whereRaw('LOWER(title) LIKE ?', [$like])))
             ->latest()->limit(self::PER_GROUP)->get()
-            ->filter(fn (Application $a) => $a->user !== null && $a->vacancy !== null)
             ->map(fn (Application $a) => [
                 'url' => route('hiring.applications.show', $a),
                 'label' => $a->user->name.', '.$a->vacancy->title,
@@ -215,10 +214,9 @@ class HeaderSearch
             ->with(['vacancy:id,team_id,title', 'vacancy.team:id,name'])
             ->whereHas('vacancy', fn (Builder $v) => $v->whereRaw('LOWER(title) LIKE ?', [$like]))
             ->latest()->limit(self::PER_GROUP)->get()
-            ->filter(fn (Application $a) => $a->vacancy !== null)
             ->map(fn (Application $a) => [
                 'url' => route('me.applications.show', $a->id),
-                'label' => $a->vacancy->title.($a->vacancy->team ? ', '.$a->vacancy->team->name : ''),
+                'label' => $a->vacancy->title.', '.$a->vacancy->team->name,
                 'sub' => $a->candidateStageLabel(),
             ])->values()->all());
 
@@ -238,7 +236,7 @@ class HeaderSearch
             ->map(fn (Vacancy $v) => [
                 'url' => route('jobs.show', $v->id),
                 'label' => $v->title,
-                'sub' => $v->team?->name ?? 'Open role',
+                'sub' => $v->team->name,
             ])->all());
     }
 }

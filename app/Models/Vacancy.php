@@ -88,11 +88,13 @@ class Vacancy extends Model
 
     /** @return HasMany<Application, $this> */
     /** EA-1 (T-03): the hiring managers named on this role; only they (besides recruiters and HR admins) review it. */
+    /** @return BelongsToMany<User, $this> */
     public function hiringManagers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'vacancy_hiring_managers')->withPivot('team_id')->withTimestamps();
     }
 
+    /** @return HasMany<Application, $this> */
     public function applications(): HasMany
     {
         return $this->hasMany(Application::class);

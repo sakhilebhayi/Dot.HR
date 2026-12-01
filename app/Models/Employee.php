@@ -106,17 +106,21 @@ class Employee extends Model
     /**
      * The linked platform login, if this employee also has ecosystem access.
      * Nullable: not every employee record implies an account.
+     *
+     * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /** @return HasMany<LeaveRequest, $this> */
     public function leaveRequests(): HasMany
     {
         return $this->hasMany(LeaveRequest::class);
@@ -167,6 +171,18 @@ class Employee extends Model
         }
 
         return $this->isOnLeave($on) ? 'on_leave' : 'active';
+    }
+
+    /**
+     * Narrows an employee query to people not removed (soft-deleted). For a whereHas over a relation that includes removed
+     * employees (every employee() relation does, EA-2 F-01), where the record must still belong to a current employee.
+     *
+     * @param  Builder<Employee>  $query
+     * @return Builder<Employee>
+     */
+    public static function exceptRemoved(Builder $query): Builder
+    {
+        return $query->withoutTrashed();
     }
 
     public function scopeWithOnLeaveFlag(Builder $query): void

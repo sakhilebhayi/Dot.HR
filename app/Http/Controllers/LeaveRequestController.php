@@ -34,7 +34,7 @@ class LeaveRequestController extends Controller
         // HasTeamScope already restricts this to the current team. Requests of a removed
         // employee are retained but not listed.
         $query = LeaveRequest::with('employee')
-            ->whereHas('employee', fn ($q) => $q->withoutTrashed());
+            ->whereHas('employee', Employee::exceptRemoved(...));
 
         // A linked member who is neither admin nor manager sees only their own leave.
         if (! $access->isAdmin() && ! $access->isManager()) {

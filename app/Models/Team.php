@@ -16,6 +16,14 @@ use Laravel\Jetstream\Team as JetstreamTeam;
 /**
  * @property int|null $weekly_ordinary_hours above it, timesheet time is flagged as overtime (R-32 Phase 6a)
  * @property string|null $timezone the business's own IANA time zone; null uses HR_LOCAL_TIMEZONE (LocalTime)
+ * @property-read User $owner
+ * @property-read Collection<int, User> $users
+ * @property-read Collection<int, TeamInvitation> $teamInvitations
+ *
+ * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<User, $this> owner()
+ * @method \Illuminate\Database\Eloquent\Relations\BelongsToMany<User, $this> users()
+ * @method HasMany<TeamInvitation, $this> teamInvitations()
+ * @method \Illuminate\Support\Collection<int, User> allUsers()
  */
 class Team extends JetstreamTeam
 {
@@ -25,7 +33,7 @@ class Team extends JetstreamTeam
     /**
      * The attributes that are mass assignable.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [
         'name',
@@ -123,21 +131,25 @@ class Team extends JetstreamTeam
         return DB::table('team_user')->where('team_id', $this->id)->pluck('role', 'user_id')->all();
     }
 
+    /** @return HasMany<LeaveType, $this> */
     public function leaveTypes(): HasMany
     {
         return $this->hasMany(LeaveType::class);
     }
 
+    /** @return HasMany<Position, $this> */
     public function positions(): HasMany
     {
         return $this->hasMany(Position::class);
     }
 
+    /** @return HasMany<Employee, $this> */
     public function employees(): HasMany
     {
         return $this->hasMany(Employee::class);
     }
 
+    /** @return HasMany<LeaveRequest, $this> */
     public function leaveRequests(): HasMany
     {
         return $this->hasMany(LeaveRequest::class);

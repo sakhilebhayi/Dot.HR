@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Support\Hr\HrAccess;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -14,6 +15,19 @@ use Laravel\Jetstream\HasProfilePhoto;
 use Laravel\Jetstream\HasTeams;
 use Laravel\Sanctum\HasApiTokens;
 
+/**
+ * Jetstream's HasTeams trait declares its relations without generics; these narrow them to this app's Team model.
+ *
+ * @property-read Team|null $currentTeam
+ * @property-read Collection<int, Team> $ownedTeams
+ * @property-read Collection<int, Team> $teams
+ *
+ * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<Team, $this> currentTeam()
+ * @method \Illuminate\Database\Eloquent\Relations\HasMany<Team, $this> ownedTeams()
+ * @method \Illuminate\Database\Eloquent\Relations\BelongsToMany<Team, $this> teams()
+ * @method \Illuminate\Support\Collection<int, Team> allTeams()
+ * @method Team|null personalTeam()
+ */
 class User extends Authenticatable
 {
     use HasApiTokens;
@@ -29,7 +43,7 @@ class User extends Authenticatable
     /**
      * The attributes that are mass assignable.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [
         'name',
@@ -40,7 +54,7 @@ class User extends Authenticatable
     /**
      * The attributes that should be hidden for serialization.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $hidden = [
         'password',
@@ -52,7 +66,7 @@ class User extends Authenticatable
     /**
      * The accessors to append to the model's array form.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $appends = [
         'profile_photo_url',

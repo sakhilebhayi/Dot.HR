@@ -41,9 +41,10 @@ class CompanyEntitlement
     }
 
     /**
-     * The answer already remembered for this company, or null. Never calls InfoDot.
+     * The answer already remembered for this company, or null. Never calls InfoDot. A remembered answer is only checked
+     * for `state`, so one cached by a build before R-61 may carry no `available` (callers treat a missing one as on).
      *
-     * @return array{state: string, status: string|null, available: bool, message: string|null}|null
+     * @return array{state: string, status: string|null, available?: bool, message: string|null}|null
      */
     public function remembered(Team $team): ?array
     {
@@ -54,7 +55,9 @@ class CompanyEntitlement
     }
 
     /**
-     * @return array{state: string, status: string|null, available: bool, message: string|null}
+     * A remembered answer may carry no `available` (see remembered()).
+     *
+     * @return array{state: string, status: string|null, available?: bool, message: string|null}
      */
     public function for(Team $team): array
     {

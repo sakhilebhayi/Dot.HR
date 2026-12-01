@@ -87,21 +87,25 @@ class LeaveRequest extends Model
     }
 
     /** Includes a soft-deleted employee: leave history outlives the employee record until purged. */
+    /** @return BelongsTo<Employee, $this> */
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class)->withTrashed();
     }
 
+    /** @return BelongsTo<LeaveType, $this> */
     public function leaveType(): BelongsTo
     {
         return $this->belongsTo(LeaveType::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function requestedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requested_by');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function reviewedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
@@ -114,7 +118,7 @@ class LeaveRequest extends Model
 
     public function typeLabel(): string
     {
-        return $this->leaveType?->name ?? ucfirst(str_replace(['-', '_'], ' ', (string) $this->type));
+        return $this->leaveType->name ?? ucfirst(str_replace(['-', '_'], ' ', (string) $this->type));
     }
 
     /** Working days this request covers under the configured weekend and holidays (0.5 for a half day). */

@@ -174,7 +174,7 @@ final class WorkspaceNav
         return [
             'name' => $user->name,
             'email' => $user->email,
-            'team' => $personal ? 'Personal' : ($team?->name ?? 'Personal'),
+            'team' => $personal ? 'Personal' : ($team->name ?? 'Personal'),
             'links' => $links,
             'signOut' => ['action' => route('logout')],
             'theme' => true,

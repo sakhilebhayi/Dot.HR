@@ -50,7 +50,7 @@ class DashboardController extends Controller
                 $data += [
                     'pendingLeaveRequests' => LeaveRequest::where('status', 'pending')->count(),
                     'recentLeaveRequests' => LeaveRequest::where('status', 'pending')
-                        ->whereHas('employee', fn ($q) => $q->withoutTrashed())
+                        ->whereHas('employee', Employee::exceptRemoved(...))
                         ->with(['employee', 'leaveType'])
                         ->latest()
                         ->take(5)
