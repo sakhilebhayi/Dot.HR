@@ -53,6 +53,17 @@ final class ForwardNoticesToNotify
             : $title;
     }
 
+    /**
+     * EA-5 (E-08): notices a person may choose not to be emailed about (training, learning, feedback, shift swaps,
+     * certification reminders). Everything about their employment itself is always sent.
+     */
+    public static function isOptional(?string $url): bool
+    {
+        $path = (string) parse_url((string) $url, PHP_URL_PATH);
+
+        return preg_match('#^/(my-work/)?(learning|training|feedback|competencies|certifications)(/|$)|^/(my-work/)?(schedule/)?swaps(/|$)#', $path) === 1;
+    }
+
     private function forward(object $notice, User $recipient, string $id): void
     {
         if ($id === '') {
@@ -84,6 +95,10 @@ final class ForwardNoticesToNotify
             }
 
             return;
+        }
+
+        if ($notice instanceof LifecycleNotification && ! $recipient->email_optional_updates && self::isOptional($notice->url)) {
+            return; // EA-5 (E-08): the person turned optional emails off; the notice is still under their bell.
         }
 
         if ($notice instanceof LifecycleNotification && $notice->teamId !== null && ($team = Team::query()->find($notice->teamId))) {

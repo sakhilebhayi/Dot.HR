@@ -37,6 +37,7 @@ use App\Http\Controllers\MyLeavingController;
 use App\Http\Controllers\MyPlanController;
 use App\Http\Controllers\MySwapController;
 use App\Http\Controllers\MyWorkController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\PersonalDataController;
 use App\Http\Controllers\PlanController;
@@ -329,6 +330,11 @@ Route::middleware([
     // ...and the employee's own self-service in the current business. No employee id in
     // any route: everything acts on the record linked to the signed-in account.
     Route::get('/my-work/my-data', [PersonalDataController::class, 'mine'])->middleware('throttle:5,1')->name('my-work.data');
+    // EA-5 (E-02, E-08): every notice, paged; opening one marks it read; optional-email choice.
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/{notification}/open', [NotificationController::class, 'open'])->name('notifications.open');
+    Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->middleware('throttle:30,1')->name('notifications.read-all');
+    Route::post('/notifications/preferences', [NotificationController::class, 'preferences'])->middleware('throttle:30,1')->name('notifications.preferences');
     // EA-3 (D-04): self-service erasure for InfoDot-only accounts (POPIA s24).
     Route::post('/user/erase', EraseAccountController::class)->middleware('throttle:3,10')->name('account.erase');
     Route::get('/me/my-data', [PersonalDataController::class, 'career'])->middleware('throttle:5,1')->name('me.data');

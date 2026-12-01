@@ -42,6 +42,12 @@ class RemindExpiringCertifications extends Command
                             continue;
                         }
 
+                        // EA-5 (E-09): claimed before anything is sent (compare-and-set), so a crash or an overlapping run can
+                        // never send the same reminder twice.
+                        if ($cert->newQuery()->whereKey($cert->getKey())->whereNull('reminded_at')->update(['reminded_at' => now()]) !== 1) {
+                            continue;
+                        }
+
                         $when = $cert->expires_on->format('j M Y');
                         $admins = $team->administrators();
 
@@ -60,7 +66,6 @@ class RemindExpiringCertifications extends Command
                             ));
                         }
 
-                        $cert->forceFill(['reminded_at' => now()])->save();
                         $sent++;
                     }
                 });
