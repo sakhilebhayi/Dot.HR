@@ -47,7 +47,7 @@
         <div class="dot-flash dot-flash-ok" role="status">Signed off by {{ $latest->signer?->name ?? 'someone no longer here' }} on {{ $latest->signed_off_at->format('j M Y, H:i') }}, {{ $latest->people }} {{ Str::plural('person', $latest->people) }}.@if ($latest->note) {{ $latest->note }}@endif Nothing has changed since.</div>
     @endif
 
-    <div class="dot-card table-scroll" style="padding:4px 0;">
+    <div class="dot-card table-scroll" tabindex="0" role="region" aria-label="Payroll inputs" style="padding:4px 0;">
         <table style="width:100%;min-width:760px;">
             <caption style="position:absolute;left:-9999px;">Payroll inputs from {{ $from->format('j M') }} to {{ $to->format('j M Y') }}</caption>
             <thead>

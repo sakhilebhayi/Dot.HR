@@ -7,7 +7,8 @@ const queue = document.querySelector('[data-queue]');
 const pane = document.querySelector('[data-queue-pane]');
 
 if (queue && pane) {
-    const rows = [...queue.querySelectorAll('[role="option"]')];
+    // EA-6 (A-03): a plain list of links, not a listbox: the selected row is data-selected, its link aria-current.
+    const rows = [...queue.querySelectorAll('[data-row]')];
     const wide = window.matchMedia('(min-width: 761px)');
     const fields = {};
     pane.querySelectorAll('[data-fill]').forEach((el) => { fields[el.dataset.fill] = el; });
@@ -17,9 +18,12 @@ if (queue && pane) {
     const select = (row, { focus = false } = {}) => {
         rows.forEach((r) => {
             const on = r === row;
-            r.setAttribute('aria-selected', on ? 'true' : 'false');
+            r.dataset.selected = on ? 'true' : 'false';
             const link = r.querySelector('a.go');
-            if (link) link.tabIndex = on ? 0 : -1;
+            if (link) {
+                link.tabIndex = on ? 0 : -1;
+                if (on) link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current');
+            }
         });
         const d = row.dataset;
         if (fields.name) fields.name.textContent = d.name || '';
@@ -38,7 +42,7 @@ if (queue && pane) {
     };
 
     queue.addEventListener('click', (event) => {
-        const row = event.target instanceof Element ? event.target.closest('[role="option"]') : null;
+        const row = event.target instanceof Element ? event.target.closest('[data-row]') : null;
         if (!row || !wide.matches) return;
         // A keyboard Enter arrives as a click with detail 0 and a second quick click as detail 2:
         // both open the request. A single mouse click selects it. On a phone the pane sits below
@@ -50,8 +54,8 @@ if (queue && pane) {
     });
 
     queue.addEventListener('focusin', (event) => {
-        const row = event.target instanceof Element ? event.target.closest('[role="option"]') : null;
-        if (row && row.getAttribute('aria-selected') !== 'true') select(row);
+        const row = event.target instanceof Element ? event.target.closest('[data-row]') : null;
+        if (row && row.dataset.selected !== 'true') select(row);
     });
 
     queue.addEventListener('keydown', (event) => {
@@ -69,7 +73,7 @@ if (queue && pane) {
     });
 
     // Roving focus: one stop in the queue, the selected row.
-    const current = rows.find((r) => r.getAttribute('aria-selected') === 'true') || rows[0];
+    const current = rows.find((r) => r.dataset.selected === 'true') || rows[0];
     rows.forEach((r) => {
         const link = r.querySelector('a.go');
         if (link) link.tabIndex = r === current ? 0 : -1;

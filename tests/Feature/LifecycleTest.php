@@ -207,7 +207,7 @@ class LifecycleTest extends TestCase
 
         // Someone with no employee record here has no "My work".
         $noRecord = $this->memberOf($owner, 'viewer');
-        $this->actingAs($noRecord)->get(route('my-work.index'))->assertNotFound();
+        $this->actingAs($noRecord)->get(route('my-work.index'))->assertOk()->assertSee('not linked to an employee record'); // EA-6 (U-03): explained, not a bare 404
     }
 
     public function test_starting_onboarding_twice_in_code_reuses_the_open_checklist(): void

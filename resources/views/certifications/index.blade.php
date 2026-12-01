@@ -83,7 +83,7 @@
     <section class="rg-section">
         <h2>Everything on file</h2>
         <div class="dot-card" style="overflow:hidden;">
-            <div class="table-scroll">
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Certifications">
                 <table style="width:100%;">
                     <thead><tr><th class="dot-th">Person</th><th class="dot-th">Certificate</th><th class="dot-th">Issued by</th><th class="dot-th">Expires</th><th class="dot-th">Verified</th><th class="dot-th"></th></tr></thead>
                     <tbody>

@@ -51,6 +51,13 @@ class MyWorkController extends Controller
 
     public function index(Request $request): View
     {
+        // EA-6 (U-03): someone signed in whose account is not linked to an employee record here gets an explanation of how
+        // linking works and what to do, not a bare 404.
+        $access = HrAccess::current($request->user());
+        if ($access !== null && $access->employee() === null) {
+            return view('my-work.unlinked', ['team' => $access->team(), 'isAdmin' => $access->isAdmin()]);
+        }
+
         $employee = $this->me($request);
         app(ShiftSwaps::class)->expireStale($employee->team_id);
         $horizon = LocalTime::now()->addDays(14);

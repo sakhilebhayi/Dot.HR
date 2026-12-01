@@ -44,7 +44,7 @@
         <button type="submit" class="dot-btn dot-btn-primary">Filter</button>
     </form>
 
-    <div class="dot-card table-scroll" style="overflow-x:auto;">
+    <div class="dot-card table-scroll" tabindex="0" role="region" aria-label="Audit log entries" style="overflow-x:auto;">
         <table style="width:100%;border-collapse:collapse;font-size:0.8rem;">
             <thead>
                 <tr style="border-bottom:1px solid var(--rg-rule);">
@@ -72,10 +72,10 @@
                             —
                         @endforelse
                     </td>
-                    <td class="dot-td dot-figure" style="color:#8a8a94;">{{ $entry->ip ?? '—' }}</td>
+                    <td class="dot-td dot-figure rg-muted">{{ $entry->ip ?? '—' }}</td>
                 </tr>
                 @empty
-                <tr><td colspan="7" class="dot-td" style="padding:1.5rem 1rem;color:#8a8a94;text-align:center;">No entries match.</td></tr>
+                <tr><td colspan="7" class="dot-td" style="padding:1.5rem 1rem;color:var(--rg-muted);text-align:center;">No entries match.</td></tr>
                 @endforelse
             </tbody>
         </table>

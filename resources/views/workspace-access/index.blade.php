@@ -9,7 +9,7 @@
     <x-flash />
 
     <div class="dot-card" style="overflow:hidden;">
-        <div class="table-scroll">
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Access grants">
             <table style="width:100%;">
                 <thead>
                     <tr>

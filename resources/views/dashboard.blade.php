@@ -99,12 +99,12 @@
                         <a href="{{ route('leave-requests.index', ['status' => 'pending']) }}">View all</a>
                     </div>
                     @forelse ($recentLeaveRequests as $leaveRequest)
-                        @if ($loop->first)<ul class="dash-rows q" role="listbox" aria-label="Pending leave requests" data-queue>@endif
+                        @if ($loop->first)<ul class="dash-rows q" aria-label="Pending leave requests" data-queue>@endif
                         @php
                             $dates = $leaveRequest->start_date->format('M j').'–'.$leaveRequest->end_date->format('M j');
                             $canReason = auth()->user()->can('viewReason', $leaveRequest);
                         @endphp
-                        <li class="dash-row l" role="option" aria-selected="{{ $loop->first ? 'true' : 'false' }}"
+                        <li class="dash-row l" data-row data-selected="{{ $loop->first ? 'true' : 'false' }}"
                             data-name="{{ $leaveRequest->employee->fullName() }}"
                             data-type="{{ $leaveRequest->typeLabel() }}"
                             data-dates="{{ $dates }}"
@@ -113,7 +113,7 @@
                             data-status="{{ ucfirst($leaveRequest->status) }}"
                             @if ($canReason) data-reason="{{ $leaveRequest->reason ?: 'None given' }}" @endif
                             data-href="{{ route('leave-requests.show', $leaveRequest) }}">
-                            <a class="go" href="{{ route('leave-requests.show', $leaveRequest) }}" aria-label="{{ $leaveRequest->employee->fullName() }}, {{ $leaveRequest->typeLabel() }}, {{ $dates }}"></a>
+                            <a class="go" href="{{ route('leave-requests.show', $leaveRequest) }}" @if ($loop->first) aria-current="true" @endif aria-label="{{ $leaveRequest->employee->fullName() }}, {{ $leaveRequest->typeLabel() }}, {{ $dates }}"></a>
                             <span class="name">{{ $leaveRequest->employee->fullName() }}</span>
                             <span class="soft">{{ $leaveRequest->typeLabel() }}</span>
                             <span class="fig soft">{{ $dates }}</span>
