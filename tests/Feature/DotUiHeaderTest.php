@@ -377,7 +377,7 @@ class DotUiHeaderTest extends TestCase
             ['https://images.unsplash.com', 'https://infodot.co.za', 'https://*.infodot.co.za', 'https://*.infodot.app'],
             array_values(array_unique($origins[0])),
         );
-        $this->assertStringNotContainsString(" https:;", $policy, 'no directive allows every https origin');
+        $this->assertStringNotContainsString(' https:;', $policy, 'no directive allows every https origin');
     }
 
     public function test_the_shared_markup_has_no_inline_style_or_script(): void
