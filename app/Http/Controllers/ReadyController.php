@@ -45,6 +45,7 @@ class ReadyController extends Controller
             // EA-3 (D-03): says plainly when the owner's essential-only cron order has paused retention (hr:purge-expired,
             // hr:retention, hr:sweep-files). Information, not a failure: the order is deliberate.
             'retention' => ['ok' => true, 'paused' => self::retentionPaused()],
+            'queue' => $this->attempt(fn () => $this->queue()),
         ];
 
         $ok = collect($checks)->every(fn (array $check) => $check['ok']);
@@ -52,6 +53,32 @@ class ReadyController extends Controller
         return response()
             ->json(['status' => $ok ? 'ok' : 'fail', 'checks' => $checks, 'checked_at' => now()->toIso8601String()], $ok ? 200 : 503)
             ->header('Cache-Control', 'no-store');
+    }
+
+    /** Jobs not picked up for this long mean the worker has stopped (it runs every two minutes). */
+    public const QUEUE_STALE_AFTER_SECONDS = 1800;
+
+    /**
+     * EA-4 (C-02): is queued work (Dot.Notify emails, analytics) being delivered? Fails when the oldest waiting job is older
+     * than half an hour. Counts of jobs only; a job's contents are never read.
+     *
+     * @return array{ok: bool, waiting: int, oldest_seconds: int|null, failed: int}
+     */
+    private function queue(): array
+    {
+        if (config('queue.default') !== 'database') {
+            return ['ok' => true, 'waiting' => 0, 'oldest_seconds' => null, 'failed' => 0];
+        }
+
+        $oldest = DB::table('jobs')->whereNull('reserved_at')->min('created_at');
+        $age = $oldest === null ? null : max(0, now()->getTimestamp() - (int) $oldest);
+
+        return [
+            'ok' => $age === null || $age < self::QUEUE_STALE_AFTER_SECONDS,
+            'waiting' => DB::table('jobs')->count(),
+            'oldest_seconds' => $age,
+            'failed' => DB::table('failed_jobs')->count(),
+        ];
     }
 
     public static function retentionPaused(): bool
