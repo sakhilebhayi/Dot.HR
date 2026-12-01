@@ -83,10 +83,19 @@ class MyApplicationsController extends Controller
             return back()->with('error', 'This offer can no longer be declined.');
         }
 
-        Application::withoutTeamScope(function () use ($offer, $row, $request) {
-            $offer->forceFill(['status' => 'declined', 'responded_at' => now()])->save();
-            $row->record('offer.declined', $request->user()->id, ['offer_id' => $offer->id]);
+        // EA-2 (F-07): declined only from "sent" (compare-and-set), so it cannot overwrite a withdrawal or an acceptance.
+        $declined = Application::withoutTeamScope(function () use ($offer, $row, $request) {
+            $moved = Offer::withoutTeamScope(fn () => Offer::query()->whereKey($offer->id)->where('status', 'sent')->update(['status' => 'declined', 'responded_at' => now()]));
+            if ($moved === 1) {
+                $row->record('offer.declined', $request->user()->id, ['offer_id' => $offer->id]);
+            }
+
+            return $moved === 1;
         });
+
+        if (! $declined) {
+            return back()->with('error', 'This offer can no longer be declined.');
+        }
 
         return redirect()->route('me.applications.show', $row->id)->with('status', 'You declined the offer.');
     }

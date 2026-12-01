@@ -37,7 +37,8 @@ class AttendanceRecord extends Model
     /** @return BelongsTo<Employee, $this> */
     public function employee(): BelongsTo
     {
-        return $this->belongsTo(Employee::class);
+        // EA-2 (F-01): a removed (soft-deleted) employee's records still name them instead of breaking the page.
+        return $this->belongsTo(Employee::class)->withTrashed();
     }
 
     public function workedMinutes(): int

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Hr\LinkEmployeesByEmail;
 use App\Models\ContractorInvoice;
 use App\Models\ContractorProfile;
 use App\Models\Employee;
@@ -12,12 +13,14 @@ use App\Notifications\LifecycleNotification;
 use App\Services\Hr\Audit;
 use App\Services\Hr\EncryptedFiles;
 use App\Services\Hr\Engagements;
+use App\Support\Hr\EmailIndex;
 use App\Support\Hr\HrAccess;
 use App\Support\Hr\LocalTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
@@ -211,6 +214,13 @@ class ContractorController extends Controller
     /** @param array<string, mixed> $data */
     private function newContractor(array $data, int $teamId, int $actorId): Employee
     {
+        // EA-2 (T-07): the same one-address-per-business rule as an employee record (EmployeeController), as a plain
+        // message instead of a unique-index failure.
+        $hash = EmailIndex::hash($data['email'] ?? null);
+        if ($hash !== null && Employee::withoutTeamScope(fn () => Employee::withTrashed()->where('team_id', $teamId)->where('email_hash', $hash)->exists())) {
+            throw ValidationException::withMessages(['email' => 'Someone in this business already has this email address. Choose them as an existing person instead.']);
+        }
+
         $person = new Employee;
         $person->forceFill([
             'team_id' => $teamId,
@@ -223,6 +233,7 @@ class ContractorController extends Controller
             'created_by' => $actorId,
         ])->save();
         Audit::record('employee.created', $person, ['first_name', 'last_name', 'email', 'employment_type', 'status', 'start_date']);
+        app(LinkEmployeesByEmail::class)->forEmployee($person); // a member with this verified address is linked, as for employees
 
         return $person;
     }

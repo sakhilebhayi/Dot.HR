@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Models\Employee;
+use App\Models\LeaveRequest;
 use App\Services\Hr\Audit;
 
 /**
@@ -41,9 +42,19 @@ class EmployeeObserver
 
     public function deleted(Employee $employee): void
     {
-        if (! $employee->isForceDeleting()) {
-            Audit::record('employee.deleted', $employee);
+        if ($employee->isForceDeleting()) {
+            return;
         }
+
+        Audit::record('employee.deleted', $employee);
+
+        // EA-2 (F-03): a removed person's pending leave can no longer be decided (they leave HR's lists), so it is cancelled
+        // now, on the audit trail, instead of waiting forever and blocking payroll sign-off. Approved leave is history and stays.
+        LeaveRequest::query()->where('employee_id', $employee->id)->where('status', LeaveRequest::STATUS_PENDING)->get()
+            ->each(function (LeaveRequest $request) {
+                $request->forceFill(['status' => LeaveRequest::STATUS_CANCELLED])->save();
+                Audit::record('leave.cancelled_on_removal', $request, ['status'], ['status' => ['from' => LeaveRequest::STATUS_PENDING, 'to' => LeaveRequest::STATUS_CANCELLED]]);
+            });
     }
 
     public function restored(Employee $employee): void

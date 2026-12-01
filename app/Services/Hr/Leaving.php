@@ -66,6 +66,12 @@ final class Leaving
         }
 
         DB::transaction(function () use ($resignation, $agreedLastDay, $by) {
+            // EA-2 (F-07): claimed from "given" (compare-and-set), so two HR administrators acknowledging at once start one
+            // offboarding checklist, not two.
+            if (Resignation::query()->whereKey($resignation->getKey())->where('status', 'given')->update(['updated_at' => now()]) !== 1) {
+                throw ValidationException::withMessages(['resignation' => 'This resignation was already handled.']);
+            }
+
             $resignation->forceFill([
                 'status' => 'acknowledged',
                 'acknowledged_at' => now(),
