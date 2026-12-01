@@ -190,7 +190,21 @@ final class HrAccess
             return $handler || $this->user->ownsTeam($this->team);
         }
 
+        // EA-2 (T-05): an administrator or handler who is the case's subject or respondent reads it as a party (their own
+        // shared entries), never as HR. The business owner keeps every case: someone must be able to.
+        if (! $this->user->ownsTeam($this->team) && $this->isPartyTo($case)) {
+            return false;
+        }
+
         return $this->isAdmin() || $handler;
+    }
+
+    /** EA-2 (T-05): is this person's own employee record the case's subject or respondent? */
+    private function isPartyTo(HrCase $case): bool
+    {
+        $mine = $this->employee();
+
+        return $mine !== null && in_array($mine->id, array_filter([$case->employee_id, $case->respondent_employee_id]), true);
     }
 
     /**
@@ -209,6 +223,12 @@ final class HrAccess
         }
         if ($this->user->ownsTeam($this->team)) {
             return $query;
+        }
+
+        // EA-2 (T-05): never the cases this person is a party to.
+        if ($mine = $this->employee()) {
+            $query->where('employee_id', '!=', $mine->id)
+                ->where(fn ($q) => $q->whereNull('respondent_employee_id')->orWhere('respondent_employee_id', '!=', $mine->id));
         }
 
         return $this->isAdmin()

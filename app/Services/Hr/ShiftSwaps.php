@@ -11,6 +11,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Notifications\LifecycleNotification;
 use App\Support\Hr\LocalTime;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -67,7 +68,14 @@ final class ShiftSwaps
             'other_shift_id' => $otherShift?->id,
             'note' => $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 255) : null,
             'status' => 'offered',
-        ])->save();
+        ]);
+
+        // EA-2 (F-12): a partial unique index holds "one open offer per shift and person"; a double submit gets the plain answer.
+        try {
+            $swap->save();
+        } catch (UniqueConstraintViolationException) {
+            $this->fail('shift_id', 'You have already offered this shift.');
+        }
         Audit::record('shift_swap.offered', $swap, [], ['shift_id' => $shift->id, 'exchange' => $otherShift !== null], $from->team_id);
 
         if ($to) {
@@ -95,7 +103,7 @@ final class ShiftSwaps
             $this->checkFree($swap->from, $swap->otherShift, $swap->shift);
         }
 
-        $swap->forceFill(['status' => 'accepted', 'to_employee_id' => $taker->id, 'accepted_at' => now()])->save();
+        $this->transition($swap, 'offered', ['status' => 'accepted', 'to_employee_id' => $taker->id, 'accepted_at' => now()]);
         Audit::record('shift_swap.accepted', $swap, ['status'], [], $swap->team_id);
 
         $this->tell($swap->from, 'Your shift offer was accepted', $taker->first_name.' accepted. A supervisor approves it next.');
@@ -112,7 +120,7 @@ final class ShiftSwaps
             $this->fail('swap', 'This offer is not yours to decline.');
         }
 
-        $swap->forceFill(['status' => 'declined', 'decided_at' => now()])->save();
+        $this->transition($swap, 'offered', ['status' => 'declined', 'decided_at' => now()]);
         Audit::record('shift_swap.declined', $swap, ['status'], ['by' => 'colleague'], $swap->team_id);
         $this->tell($swap->from, 'Your shift offer was declined', $by->first_name.' cannot take your shift on '.$swap->shift->starts_at->format('D j M').'.');
     }
@@ -124,7 +132,7 @@ final class ShiftSwaps
             $this->fail('swap', 'Only an offer still waiting can be withdrawn.');
         }
 
-        $swap->forceFill(['status' => 'cancelled'])->save();
+        $this->transition($swap, ['offered', 'accepted'], ['status' => 'cancelled']);
         Audit::record('shift_swap.cancelled', $swap, ['status'], [], $swap->team_id);
         if ($swap->to && $swap->accepted_at) {
             $this->tell($swap->to, 'A shift swap was withdrawn', $swap->from->first_name.' withdrew the swap you accepted.');
@@ -138,9 +146,18 @@ final class ShiftSwaps
         $swap->refresh();
         $this->expect($swap, 'accepted');
 
+        $decision = ['status' => $approve ? 'approved' : 'declined', 'decided_at' => now(), 'decided_by' => $by->id, 'decision_note' => $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 255) : null];
+
+        if (! $approve) {
+            $this->transition($swap, 'accepted', $decision);
+        }
+
         if ($approve) {
             try {
-                DB::transaction(function () use ($swap, $by) {
+                // EA-2 (F-07): the status move and the schedule change are one transaction; a second approval finds the swap
+                // no longer "accepted" and changes nothing.
+                DB::transaction(function () use ($swap, $by, $decision) {
+                    $this->transition($swap, 'accepted', $decision);
                     $shift = $swap->shift;
                     $other = $swap->otherShift;
                     $shift->employees()->detach($swap->from_employee_id);
@@ -157,7 +174,6 @@ final class ShiftSwaps
             }
         }
 
-        $swap->forceFill(['status' => $approve ? 'approved' : 'declined', 'decided_at' => now(), 'decided_by' => $by->id, 'decision_note' => $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 255) : null])->save();
         Audit::record($approve ? 'shift_swap.approved' : 'shift_swap.declined', $swap, ['status'], ['shift_id' => $swap->shift_id, 'other_shift_id' => $swap->other_shift_id], $swap->team_id);
 
         $message = $approve ? 'The schedule now shows the change.' : 'The schedule stays as it was.'.($swap->decision_note ? ' '.$swap->decision_note : '');
@@ -202,6 +218,25 @@ final class ShiftSwaps
         if ($onLeave) {
             $this->fail('swap', $employee->first_name.' is on approved leave then.');
         }
+    }
+
+    /**
+     * EA-2 (F-07): moves the swap only from the status(es) given (compare-and-set), so a double click or two people acting at
+     * once change it exactly once; the loser gets the swap's current state as a plain message.
+     *
+     * @param  string|list<string>  $from
+     * @param  array<string, mixed>  $attributes
+     */
+    private function transition(ShiftSwap $swap, string|array $from, array $attributes): void
+    {
+        $moved = ShiftSwap::query()->whereKey($swap->getKey())->whereIn('status', (array) $from)->update([...$attributes, 'updated_at' => now()]);
+
+        if ($moved !== 1) {
+            $swap->refresh();
+            $this->fail('swap', 'This swap is '.strtolower($swap->statusLabel()).'.');
+        }
+
+        $swap->forceFill($attributes)->syncOriginal();
     }
 
     private function expect(ShiftSwap $swap, string $status): void

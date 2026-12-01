@@ -12,6 +12,7 @@ use App\Models\Vacancy;
 use App\Notifications\CandidateUpdateNotification;
 use App\Services\Recruitment\SkillMatch;
 use App\Support\Hr\HrAccess;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -271,7 +272,15 @@ class ApplicationController extends Controller
             'created_by' => $request->user()->id,
             'status' => $send ? 'sent' : 'draft',
             'sent_at' => $send ? now() : null,
-        ])->save();
+        ]);
+
+        // EA-2 (F-12): one live offer per application, held by a partial unique index; a double submit gets the same answer
+        // as the check above instead of a second offer.
+        try {
+            $offer->save();
+        } catch (UniqueConstraintViolationException) {
+            abort(422, 'This application already has an offer in progress. Withdraw it first.');
+        }
 
         $application->record('offer.drafted', $request->user()->id, ['offer_id' => $offer->id]);
 
@@ -287,7 +296,8 @@ class ApplicationController extends Controller
         $this->recruiter($request);
 
         $row = $application->offers()->whereKey($offer)->where('status', 'draft')->firstOrFail();
-        $row->forceFill(['status' => 'sent', 'sent_at' => now()])->save();
+        abort_unless(Offer::query()->whereKey($row->id)->where('status', 'draft')->update(['status' => 'sent', 'sent_at' => now()]) === 1, 409, 'This offer has just been changed. Reload the page.');
+        $row->refresh();
         $this->markSent($application, $row, $request->user()->id);
 
         return back()->with('status', 'Offer sent.');
@@ -299,7 +309,11 @@ class ApplicationController extends Controller
 
         $row = $application->offers()->whereKey($offer)->whereIn('status', ['draft', 'sent'])->firstOrFail();
         $wasSent = $row->status === 'sent';
-        $row->forceFill(['status' => 'withdrawn', 'responded_at' => now()])->save();
+        // EA-2 (F-07): only an offer still draft or sent is withdrawn; one the candidate has just accepted stays accepted.
+        if (Offer::query()->whereKey($row->id)->whereIn('status', ['draft', 'sent'])->update(['status' => 'withdrawn', 'responded_at' => now()]) !== 1) {
+            return back()->with('error', 'The candidate has just answered this offer, so it can no longer be withdrawn.');
+        }
+        $row->refresh();
         $application->record('offer.withdrawn', $request->user()->id, ['offer_id' => $row->id]);
 
         if ($application->stage === 'offer') {

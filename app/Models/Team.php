@@ -56,6 +56,24 @@ class Team extends JetstreamTeam
         ];
     }
 
+    /** EA-2 (D-02): the tables whose rows are a business's employment records (statutory retention, BCEA s31). */
+    public const HR_RECORD_TABLES = ['employees', 'leave_requests', 'vacancies', 'applications', 'hr_cases', 'hr_documents', 'timesheets', 'payroll_runs', 'engagements', 'reviews'];
+
+    /**
+     * EA-2 (D-02): does this team hold employment records? Read straight from the tables (soft-deleted rows count: they are
+     * still inside their retention period), so a team holding any cannot be deleted from here.
+     */
+    public function holdsHrRecords(): bool
+    {
+        foreach (self::HR_RECORD_TABLES as $table) {
+            if (DB::table($table)->where('team_id', $this->id)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Linked to a company in InfoDot (never a personal workspace). */
     public function isInfoDotCompany(): bool
     {

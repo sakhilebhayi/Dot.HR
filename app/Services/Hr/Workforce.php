@@ -128,6 +128,11 @@ final class Workforce
      */
     public function record(Employee $employee, array $data, int $actorId, ?AttendanceRecord $existing = null): AttendanceRecord
     {
+        // EA-2 (T-06): hours feed payroll inputs, so a supervisor never records or corrects their own.
+        if ($employee->user_id !== null && $employee->user_id === $actorId) {
+            throw new RuntimeException('Someone else has to record or correct your own hours.');
+        }
+
         $in = Carbon::parse($data['clock_in_at']);
         $out = Carbon::parse($data['clock_out_at']);
 
@@ -219,20 +224,59 @@ final class Workforce
         });
     }
 
+    /**
+     * EA-2 (F-02, F-07): the decision is made on the week as it stands now, not as it stood at submission. A supervisor may
+     * correct attendance while a week waits for approval, so approving recomputes the totals from the attendance records
+     * (and refuses while someone is still clocked in that week); the stored figure payroll reads is the approved one. The
+     * status moves only from "submitted" (compare-and-set inside a transaction), so a double click or two supervisors
+     * deciding at once cannot decide it twice.
+     */
     public function decide(Timesheet $sheet, bool $approve, ?string $note, int $actorId): void
     {
-        if ($sheet->status !== 'submitted') {
-            throw new RuntimeException('Only a submitted timesheet can be decided.');
+        $submitted = ['worked' => (int) $sheet->worked_minutes, 'overtime' => (int) $sheet->overtime_minutes];
+
+        $final = DB::transaction(function () use ($sheet, $approve, $note, $actorId) {
+            /** @var Timesheet|null $fresh */
+            $fresh = Timesheet::query()->whereKey($sheet->getKey())->lockForUpdate()->first();
+
+            if ($fresh === null || $fresh->status !== 'submitted') {
+                throw new RuntimeException('Only a submitted timesheet can be decided.');
+            }
+
+            $totals = ['worked' => (int) $fresh->worked_minutes, 'overtime' => (int) $fresh->overtime_minutes];
+
+            if ($approve) {
+                $week = $this->week($fresh->employee, Carbon::parse($fresh->week_start)->startOfWeek());
+                if ($week['open']) {
+                    throw new RuntimeException('Someone is still clocked in that week. Close the open stretch first.');
+                }
+                $totals = ['worked' => $week['worked'], 'overtime' => $week['overtime']];
+            }
+
+            $moved = Timesheet::query()->whereKey($fresh->getKey())->where('status', 'submitted')->update([
+                'status' => $approve ? 'approved' : 'rejected',
+                'worked_minutes' => $totals['worked'],
+                'overtime_minutes' => $totals['overtime'],
+                'decided_by' => $actorId,
+                'decided_at' => now(),
+                'decision_note' => $note,
+            ]);
+
+            if ($moved !== 1) {
+                throw new RuntimeException('Only a submitted timesheet can be decided.');
+            }
+
+            return $totals;
+        });
+
+        $sheet->refresh();
+
+        $changes = ['worked_minutes' => $final['worked']];
+        if ($final !== $submitted) {
+            $changes['recomputed_from'] = $submitted;
         }
 
-        $sheet->forceFill([
-            'status' => $approve ? 'approved' : 'rejected',
-            'decided_by' => $actorId,
-            'decided_at' => now(),
-            'decision_note' => $note,
-        ])->save();
-
-        Audit::record($approve ? 'timesheet.approved' : 'timesheet.rejected', $sheet, ['status'], ['worked_minutes' => $sheet->worked_minutes], $sheet->team_id);
+        Audit::record($approve ? 'timesheet.approved' : 'timesheet.rejected', $sheet, ['status'], $changes, $sheet->team_id);
     }
 
     private function assertWeekOpen(Employee $employee, Carbon $moment): void

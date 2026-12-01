@@ -106,10 +106,13 @@ final class PayrollInputs
      */
     public function checks(CarbonImmutable $from, CarbonImmutable $to): array
     {
+        // EA-2 (F-03): open items of removed employees are hidden from HR's lists, so they cannot block sign-off either.
+        $current = fn ($query) => $query->whereHas('employee', fn ($e) => $e->whereNull('employees.deleted_at'));
+
         return [
-            'timesheets' => Timesheet::query()->where('status', 'submitted')->whereDate('week_start', '>=', $from)->whereDate('week_start', '<=', $to)->count(),
-            'leave' => LeaveRequest::query()->where('status', LeaveRequest::STATUS_PENDING)->whereDate('start_date', '<=', $to)->whereDate('end_date', '>=', $from)->count(),
-            'clockedIn' => AttendanceRecord::query()->whereNull('clock_out_at')->where('clock_in_at', '<=', $to->endOfDay())->count(),
+            'timesheets' => Timesheet::query()->tap($current)->where('status', 'submitted')->whereDate('week_start', '>=', $from)->whereDate('week_start', '<=', $to)->count(),
+            'leave' => LeaveRequest::query()->tap($current)->where('status', LeaveRequest::STATUS_PENDING)->whereDate('start_date', '<=', $to)->whereDate('end_date', '>=', $from)->count(),
+            'clockedIn' => AttendanceRecord::query()->tap($current)->whereNull('clock_out_at')->where('clock_in_at', '<=', $to->endOfDay())->count(),
         ];
     }
 

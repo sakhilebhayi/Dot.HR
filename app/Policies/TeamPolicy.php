@@ -82,6 +82,8 @@ class TeamPolicy
      */
     public function delete(User $user, Team $team): bool
     {
-        return $user->ownsTeam($team);
+        // EA-2 (D-02): an InfoDot company is closed in InfoDot, and a team holding employment records is never deleted from
+        // here (one click would remove every record the business must keep). Retention removes them in its own time.
+        return $user->ownsTeam($team) && ! $team->isInfoDotCompany() && ! $team->holdsHrRecords();
     }
 }

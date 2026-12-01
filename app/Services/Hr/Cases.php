@@ -133,8 +133,34 @@ final class Cases
             : null;
     }
 
-    /** Record the outcome. Warnings get an expiry date; a dismissal carries the referral window. */
+    // EA-2 (F-07): each step below runs in one transaction, so a step that loses a race leaves nothing half-written.
     public function decide(HrCase $case, string $outcome, string $reasons, bool $share, ?int $warningMonths, User $by): void
+    {
+        DB::transaction(fn () => $this->decideNow($case, $outcome, $reasons, $share, $warningMonths, $by));
+    }
+
+    public function appeal(HrCase $case, string $grounds, User $by, bool $byEmployee): void
+    {
+        DB::transaction(fn () => $this->appealNow($case, $grounds, $by, $byEmployee));
+    }
+
+    public function decideAppeal(HrCase $case, string $result, string $reasons, User $by): void
+    {
+        DB::transaction(fn () => $this->decideAppealNow($case, $result, $reasons, $by));
+    }
+
+    public function close(HrCase $case, User $by): void
+    {
+        DB::transaction(fn () => $this->closeNow($case, $by));
+    }
+
+    public function withdraw(HrCase $case, string $reason, User $by): void
+    {
+        DB::transaction(fn () => $this->withdrawNow($case, $reason, $by));
+    }
+
+    /** Record the outcome. Warnings get an expiry date; a dismissal carries the referral window. */
+    private function decideNow(HrCase $case, string $outcome, string $reasons, bool $share, ?int $warningMonths, User $by): void
     {
         $this->stageOrFail($case, ['open', 'investigating', 'hearing']);
         if (! array_key_exists($outcome, HrCase::OUTCOMES[$case->type] ?? [])) {
@@ -172,7 +198,7 @@ final class Cases
     }
 
     /** The person (or HR on their behalf) appeals a decided case. */
-    public function appeal(HrCase $case, string $grounds, User $by, bool $byEmployee): void
+    private function appealNow(HrCase $case, string $grounds, User $by, bool $byEmployee): void
     {
         if ($case->status !== 'decided' || $case->type === 'incident') {
             throw ValidationException::withMessages(['grounds' => 'Only a decided grievance or disciplinary case can be appealed.']);
@@ -183,7 +209,7 @@ final class Cases
         $this->addEntry($case, 'appeal', 'Appeal lodged. Grounds:'."\n".trim($grounds), true, $by, $byEmployee);
     }
 
-    public function decideAppeal(HrCase $case, string $result, string $reasons, User $by): void
+    private function decideAppealNow(HrCase $case, string $result, string $reasons, User $by): void
     {
         if ($case->status !== 'appealed' || ! array_key_exists($result, HrCase::APPEAL_OUTCOMES)) {
             throw ValidationException::withMessages(['appeal_outcome' => 'Choose how the appeal was decided.']);
@@ -200,7 +226,7 @@ final class Cases
         $this->addEntry($case, 'outcome', $body, true, $by);
     }
 
-    public function close(HrCase $case, User $by): void
+    private function closeNow(HrCase $case, User $by): void
     {
         $this->openOrFail($case);
         $case->forceFill(['closed_at' => now()])->save();
@@ -208,7 +234,7 @@ final class Cases
         $this->addEntry($case, 'update', 'Case closed.', $this->subjectCanSee($case), $by);
     }
 
-    public function withdraw(HrCase $case, string $reason, User $by): void
+    private function withdrawNow(HrCase $case, string $reason, User $by): void
     {
         $this->openOrFail($case);
         $case->forceFill(['closed_at' => now()])->save();
@@ -272,8 +298,14 @@ final class Cases
     /** @param list<string> $fields */
     private function move(HrCase $case, string $status, array $fields = [], array $extra = []): void
     {
+        // EA-2 (F-07): the status moves only from the status this request read (compare-and-set). A second decision made at
+        // the same moment finds nothing to move and fails, and its transaction (every public step runs in one) rolls back.
         $from = $case->getOriginal('status');
-        $case->forceFill(['status' => $status])->save();
+        $moved = HrCase::query()->whereKey($case->getKey())->where('status', $from)->update(['status' => $status, 'updated_at' => now()]);
+        if ($moved !== 1) {
+            throw ValidationException::withMessages(['case' => 'This case has just been changed by someone else. Reload it to see where it stands.']);
+        }
+        $case->forceFill(['status' => $status])->syncOriginalAttribute('status');
         Audit::record('case.'.$status, $case, ['status', ...$fields], ['status' => ['from' => $from, 'to' => $status], ...$extra], $case->team_id);
     }
 

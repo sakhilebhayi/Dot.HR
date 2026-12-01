@@ -67,6 +67,12 @@ class TrainingController extends Controller
         ]);
 
         $employee = Employee::query()->findOrFail($data['employee_id']);
+
+        // EA-2 (T-06): nobody books (and so approves spending on) their own training; they request it like anyone else.
+        if ($employee->user_id !== null && $employee->user_id === $request->user()->id) {
+            return back()->with('error', 'Someone else has to book your own training. Ask for it from My work.');
+        }
+
         $data = [...$data, ...$this->withCost($data)];
         $record = new TrainingRecord;
         $record->forceFill([...$data, 'team_id' => $employee->team_id, 'status' => 'planned', 'decided_by' => $request->user()->id, 'decided_at' => now()])->save();
@@ -91,15 +97,18 @@ class TrainingController extends Controller
         }
 
         $to = $decision === 'approve' ? 'planned' : 'declined';
-        $training->forceFill([
-            'status' => $to,
-            'starts_on' => $data['starts_on'] ?? $training->starts_on,
-            'decision_note' => $data['note'] ?? null,
-            'decided_by' => $request->user()->id,
-            'decided_at' => now(),
-            ...($to === 'planned' ? $this->withCost($data, keep: $training) : []),
-        ])->save();
-        Audit::record('training.'.$to, $training, ['status', 'decision_note'], ['status' => ['from' => 'requested', 'to' => $to]]);
+        DB::transaction(function () use ($training, $to, $data, $request) {
+            $this->claim($training, 'requested');
+            $training->forceFill([
+                'status' => $to,
+                'starts_on' => $data['starts_on'] ?? $training->starts_on,
+                'decision_note' => $data['note'] ?? null,
+                'decided_by' => $request->user()->id,
+                'decided_at' => now(),
+                ...($to === 'planned' ? $this->withCost($data, keep: $training) : []),
+            ])->save();
+            Audit::record('training.'.$to, $training, ['status', 'decision_note'], ['status' => ['from' => 'requested', 'to' => $to]]);
+        });
         if ($to === 'declined') {
             app(LearningPaths::class)->trainingDeclined($training); // the path step can be asked for again
         }
@@ -122,6 +131,7 @@ class TrainingController extends Controller
         ]);
 
         DB::transaction(function () use ($training, $data, $access) {
+            $this->claim($training, 'planned');
             $training->forceFill([
                 'status' => 'completed',
                 'completed_on' => $data['completed_on'],
@@ -149,6 +159,16 @@ class TrainingController extends Controller
         app(LearningPaths::class)->trainingCompleted($training, $request->user()); // a course on a learning path is now done
 
         return back()->with('status', $training->title.' completed'.($training->certification_name ? ' — '.$training->certification_name.' is on file.' : '.'));
+    }
+
+    /**
+     * EA-2 (F-07): takes the record out of $from atomically (compare-and-set), so a double submit or two managers acting at
+     * once decide or complete it exactly once (no second certification). Call inside the step's transaction.
+     */
+    private function claim(TrainingRecord $training, string $from): void
+    {
+        $claimed = TrainingRecord::query()->whereKey($training->getKey())->where('status', $from)->update(['updated_at' => now()]);
+        abort_unless($claimed === 1, 409, 'This training record has just been changed by someone else. Reload the page.');
     }
 
     /** HR administrators set a budget for a period, for the whole business or one department. */

@@ -45,6 +45,13 @@ final class HireFromOffer
                 throw new RuntimeException('Only a sent offer can be accepted.');
             }
 
+            // EA-2 (F-07): claimed by compare-and-set before anything else is written, so a withdrawal or decline racing this
+            // acceptance (row locks are no-ops on SQLite) cannot both succeed.
+            $claimed = Offer::query()->whereKey($locked->id)->where('status', 'sent')->update(['status' => 'accepted', 'responded_at' => now()]);
+            if ($claimed !== 1) {
+                throw new RuntimeException('Only a sent offer can be accepted.');
+            }
+
             $employee = $this->employeeFor($locked, $application, $candidate);
 
             $locked->forceFill([
