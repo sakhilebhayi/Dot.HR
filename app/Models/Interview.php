@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\SensitiveText;
 use App\Models\Concerns\HasTeamScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -34,7 +35,8 @@ class Interview extends Model
 
     protected function casts(): array
     {
-        return ['starts_at' => 'datetime', 'duration_minutes' => 'integer'];
+        // EA-3 (D-05): interview feedback and the note to the candidate are encrypted at rest.
+        return ['starts_at' => 'datetime', 'duration_minutes' => 'integer', 'feedback' => SensitiveText::class, 'candidate_note' => SensitiveText::class];
     }
 
     /** @return BelongsTo<Application, $this> */

@@ -370,3 +370,26 @@ from **My work**:
   open. A fingerprint of the inputs is kept with the sign-off, and the page says when anything
   changed afterwards, so the provider is never sent figures that moved. Exports and sign-offs are
   in the audit log.
+
+## Retention and erasure (EA-3, 2026-12-01)
+
+**Retention is paused while the owner's essential-only cron order stands** (`DOT_CRON_ESSENTIAL_ONLY`, `config/dot_cron.php`).
+`hr:purge-expired`, `hr:retention` and `hr:sweep-files` are scheduled but skipped until the order is lifted or they are added to
+the essential list. `/ready` shows this as `checks.retention.paused`. Owner decision outstanding (audit finding D-03).
+
+What each job removes when it runs:
+- `hr:purge-expired`: employees removed (soft-deleted) more than `HR_RETENTION_DAYS` ago, and terminated employees whose
+  employment ended more than `HR_RETENTION_DAYS` ago, with their leave, documents and the documents' stored files. An employee
+  who is the subject of a case still inside `HR_CASE_RETENTION_DAYS` is held until that case expires.
+- `hr:retention`: ended applications, old time records, read notifications, closed cases and finished plans past their
+  periods, and clears the IP address on audit entries older than `HR_AUDIT_IP_DAYS` (the entry itself is kept).
+- `hr:sweep-files`: stored files (documents, invoices) no record refers to, once they are a day old.
+
+All three take `--dry-run`.
+
+**Erasure requests (POPIA s24).** People who sign in through InfoDot erase their own account under Profile, "Erase my Dot.HR
+account" (they type their email address to confirm). For a request received by email: `php artisan hr:erase-person
+someone@example.com`. Either way the account's name, address, InfoDot link, career profile, applications, memberships and
+sign-ins are erased, and the account row stays as an anonymous "Erased person" placeholder. Employment records an employer must
+keep are unlinked, not erased, and expire with the employer's retention period. A person who owns a business holding employment
+records is refused until it is handed over.

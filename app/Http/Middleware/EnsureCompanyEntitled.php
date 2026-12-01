@@ -38,7 +38,7 @@ class EnsureCompanyEntitled
     private const ALWAYS_OPEN = [
         'logout', 'current-team.update',
         // A person's own POPIA data-subject access is never paywalled or switched off (R-61).
-        'employees.personal-data', 'my-work.data', 'me.data',
+        'employees.personal-data', 'my-work.data', 'me.data', 'account.erase',
     ];
 
     /** The word refusal() gives when InfoDot has switched Dot.HR off (R-61); it is not a status InfoDot sends. */

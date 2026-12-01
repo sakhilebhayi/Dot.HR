@@ -68,6 +68,9 @@ return [
     ],
     'case_retention_days' => (int) env('HR_CASE_RETENTION_DAYS', 365 * 5),
 
+    // EA-3 (D-04): the IP address on an audit entry is cleared after this many days; the entry itself is kept.
+    'audit_ip_days' => (int) env('HR_AUDIT_IP_DAYS', 365),
+
     /*
     |--------------------------------------------------------------------------
     | Working days

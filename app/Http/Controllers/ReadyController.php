@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Console\Commands\SchedulerHeartbeat;
+use App\Support\EssentialCron;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
@@ -41,6 +42,9 @@ class ReadyController extends Controller
             }),
             'storage' => ['ok' => is_writable(storage_path('framework/cache')) && is_writable(storage_path('logs'))],
             'scheduler' => $this->scheduler(),
+            // EA-3 (D-03): says plainly when the owner's essential-only cron order has paused retention (hr:purge-expired,
+            // hr:retention, hr:sweep-files). Information, not a failure: the order is deliberate.
+            'retention' => ['ok' => true, 'paused' => self::retentionPaused()],
         ];
 
         $ok = collect($checks)->every(fn (array $check) => $check['ok']);
@@ -48,6 +52,17 @@ class ReadyController extends Controller
         return response()
             ->json(['status' => $ok ? 'ok' : 'fail', 'checks' => $checks, 'checked_at' => now()->toIso8601String()], $ok ? 200 : 503)
             ->header('Cache-Control', 'no-store');
+    }
+
+    public static function retentionPaused(): bool
+    {
+        if (! config('dot_cron.essential_only')) {
+            return false;
+        }
+
+        $needles = EssentialCron::needles();
+
+        return collect(['hr:purge-expired', 'hr:retention'])->contains(fn (string $job) => ! collect($needles)->contains(fn (string $n) => str_contains($job, $n)));
     }
 
     /** @return array{ok: bool, last_run_seconds_ago: int|null} */

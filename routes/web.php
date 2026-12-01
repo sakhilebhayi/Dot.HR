@@ -11,6 +11,7 @@ use App\Http\Controllers\CspReportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\EraseAccountController;
 use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\GoalController;
 use App\Http\Controllers\Hiring\ApplicationController;
@@ -328,6 +329,8 @@ Route::middleware([
     // ...and the employee's own self-service in the current business. No employee id in
     // any route: everything acts on the record linked to the signed-in account.
     Route::get('/my-work/my-data', [PersonalDataController::class, 'mine'])->middleware('throttle:5,1')->name('my-work.data');
+    // EA-3 (D-04): self-service erasure for InfoDot-only accounts (POPIA s24).
+    Route::post('/user/erase', EraseAccountController::class)->middleware('throttle:3,10')->name('account.erase');
     Route::get('/me/my-data', [PersonalDataController::class, 'career'])->middleware('throttle:5,1')->name('me.data');
     Route::prefix('my-work')->name('my-work.')->controller(MyWorkController::class)->group(function () {
         Route::get('/', 'index')->name('index');

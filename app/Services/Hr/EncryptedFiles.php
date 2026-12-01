@@ -45,6 +45,30 @@ final class EncryptedFiles
         return ['path' => $path, 'name' => Str::limit(basename($file->getClientOriginalName()), 190, ''), 'mime' => $mime, 'size' => strlen($bytes), 'sha256' => hash('sha256', $bytes)];
     }
 
+    /** EA-3 (D-04): removes a stored file (a missing one is already gone). */
+    public function delete(?string $path): void
+    {
+        if ($path !== null && $path !== '') {
+            Storage::disk(self::DISK)->delete($path);
+        }
+    }
+
+    /**
+     * EA-3 (D-04): every stored file under Dot.HR's private folders, for the orphan sweep.
+     *
+     * @return list<string>
+     */
+    public function all(): array
+    {
+        $disk = Storage::disk(self::DISK);
+
+        return collect(self::FOLDERS)->flatMap(fn (string $folder) => $disk->allFiles($folder))
+            ->filter(fn (string $path) => str_ends_with($path, '.enc'))->values()->all();
+    }
+
+    /** The folders Dot.HR stores encrypted uploads in (documents and contractor invoices). */
+    public const FOLDERS = ['hr-documents', 'contractor-invoices'];
+
     /** The original bytes, after checking nothing changed them at rest. */
     public function read(string $path, string $sha256): string
     {
