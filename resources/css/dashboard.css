@@ -89,7 +89,7 @@ html.dark .dash .rg-land-logo--night { display: block; }
 .dash-row a.go { position: absolute; inset: 0; z-index: 1; }
 .dash-row a.go:focus-visible { outline-offset: -2px; }
 .dash-row:hover { background: var(--rg-panel); }
-.dash-row[aria-selected="true"] { background: var(--rg-accent-soft); }
+.dash-row[data-selected="true"] { background: var(--rg-accent-soft); }
 .dash-row .name { font-weight: 500; padding-left: var(--sp-2); min-width: 0; overflow-wrap: anywhere; }
 .dash-row .soft { color: var(--rg-muted); }
 .dash-row .fig { text-align: right; padding-right: var(--sp-2); }

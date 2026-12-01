@@ -31,7 +31,7 @@
     </div>
 
     <div class="dot-card" style="overflow:hidden;">
-        <div class="table-scroll">
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Attendance records">
             <table style="width:100%;">
                 <thead><tr><th class="dot-th">Person</th><th class="dot-th">In</th><th class="dot-th">Out</th><th class="dot-th">Break</th><th class="dot-th">Worked</th><th class="dot-th">Recorded by</th><th class="dot-th"></th></tr></thead>
                 <tbody>

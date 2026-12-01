@@ -35,7 +35,8 @@ class DashboardRowsTest extends TestCase
         $html = $this->actingAs($owner)->get(route('dashboard'))->assertOk()->getContent();
 
         $this->assertStringContainsString('data-queue', $html);
-        $this->assertStringContainsString('role="option" aria-selected="true"', $html);
+        $this->assertStringContainsString('data-row data-selected="true"', $html);
+        $this->assertStringNotContainsString('role="option"', $html, 'EA-6 (A-03): links are never nested inside listbox options');
         $this->assertStringContainsString('data-name="Quorvath Zelmarsh"', $html);
         $this->assertStringContainsString('data-reason="wedding in the family"', $html);
         $this->assertStringContainsString('data-href="'.route('leave-requests.show', $request).'"', $html);

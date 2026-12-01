@@ -61,3 +61,54 @@ jobs:
           MAIL_MAILER: array
           BROADCAST_CONNECTION: log
         run: ./vendor/bin/phpunit --colors=never
+
+  # EA-6 (A-01): the accessibility gate. A seeded copy of the app is served and every page a visitor and an HR administrator
+  # reach is checked with axe-core at 1440 and 390 px in light and dark (tests/a11y/sweep.mjs). A serious or critical WCAG
+  # violation, a missing h1, horizontal overflow or a page without its own title fails the run, and with it any deploy.
+  a11y:
+    # Pinned: Playwright 1.56 has no browser build for ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+          coverage: none
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, bcmath, curl
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist --no-progress
+          php artisan key:generate
+          npm ci --no-audit --no-fund
+          npm run build
+          npx playwright install --with-deps chromium
+
+      - name: Seed and serve a local copy
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: /tmp/hr-a11y.sqlite
+          APP_URL: http://127.0.0.1:8031
+          SESSION_SECURE_COOKIE: "false"
+          MAIL_MAILER: array
+          BROADCAST_CONNECTION: log
+        run: |
+          touch /tmp/hr-a11y.sqlite
+          php artisan migrate --seed --force
+          nohup php artisan serve --host=127.0.0.1 --port=8031 > /tmp/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8031/up >/dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:8031/up >/dev/null
+
+      - name: Accessibility sweep
+        env:
+          BASE: http://127.0.0.1:8031
+        run: node tests/a11y/sweep.mjs

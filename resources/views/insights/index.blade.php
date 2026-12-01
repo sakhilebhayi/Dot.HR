@@ -109,7 +109,7 @@
             </div>
 
             <div class="dot-card s6" style="overflow:hidden;">
-                <div class="table-scroll">
+                <div class="table-scroll" tabindex="0" role="region" aria-label="Insights table">
                     <table style="width:100%;">
                         <thead><tr><th class="dot-th">Role</th><th class="dot-th">Days live</th><th class="dot-th">Applied</th><th class="dot-th">Got further</th><th class="dot-th">Hired</th></tr></thead>
                         <tbody>

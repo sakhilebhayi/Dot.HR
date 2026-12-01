@@ -16,7 +16,7 @@
     @if ($errors->any())<div class="dot-flash dot-flash-err" role="alert">{{ $errors->first() }}</div>@endif
 
     <div class="dot-card" style="overflow:hidden;">
-        <div class="table-scroll">
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Table">
             <table style="width:100%;">
                 <thead><tr><th class="dot-th">Person</th><th class="dot-th">Reviewer</th><th class="dot-th">Where it is</th></tr></thead>
                 <tbody>

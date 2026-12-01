@@ -1,12 +1,15 @@
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            {{ __('Profile') }}
-        </h2>
-    </x-slot>
-
-    <div>
-        <div class="max-w-7xl mx-auto py-10 sm:px-6 lg:px-8">
+    <x-slot name="title">Your profile</x-slot>
+    <div class="page-pad" style="max-width:980px;">
+        <h1>Your profile</h1>
+        <p class="rg-sub">
+            @if (\App\Actions\Fortify\UpdateUserProfileInformation::emailLocked(auth()->user()))
+                Your name as Dot.HR shows it, where you are signed in, and your account. Your email address and password live in InfoDot.
+            @else
+                Your name, email address, password and where you are signed in.
+            @endif
+        </p>
+        <div>
             @if (Laravel\Fortify\Features::canUpdateProfileInformation())
                 @livewire('profile.update-profile-information-form')
 

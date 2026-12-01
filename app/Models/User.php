@@ -73,6 +73,21 @@ class User extends Authenticatable
         });
     }
 
+    /**
+     * EA-6 (U-02): initials drawn here, as an inline SVG in the Register's accent, instead of Jetstream's third-party
+     * avatar service (which the app's own CSP blocks, and which would send every member's name to another host).
+     */
+    protected function defaultProfilePhotoUrl(): string
+    {
+        $initials = collect(preg_split('/\s+/', trim((string) $this->name)) ?: [])
+            ->filter()->take(2)->map(fn (string $part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('');
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#e9f2f0"/>'
+            .'<text x="32" y="32" dy=".35em" text-anchor="middle" font-family="Roboto, Arial, sans-serif" font-size="26" font-weight="500" fill="#114b45">'
+            .e($initials !== '' ? $initials : '?').'</text></svg>';
+
+        return 'data:image/svg+xml;base64,'.base64_encode($svg);
+    }
+
     /** @var array<int, Employee|null> */
     private array $hrEmployeeCache = [];
 

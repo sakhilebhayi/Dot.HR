@@ -10,7 +10,7 @@
             <div style="display:flex;justify-content:space-between;gap:1rem;padding:0.4rem 0;{{ ! $loop->first ? 'border-top:1px solid var(--rg-rule);' : '' }}">
                 <span style="font-size:0.85rem;color:var(--rg-ink);">{{ $type->name }}</span>
                 <span class="dot-figure" style="font-size:0.85rem;color:var(--rg-ink);">
-                    {{ rtrim(rtrim(number_format($snap->remaining, 1), '0'), '.') ?: '0' }} <span style="color:#8a8a94;">of {{ rtrim(rtrim(number_format($snap->entitlement, 1), '0'), '.') }} days left</span>
+                    {{ rtrim(rtrim(number_format($snap->remaining, 1), '0'), '.') ?: '0' }} <span style="color:var(--rg-muted);">of {{ rtrim(rtrim(number_format($snap->entitlement, 1), '0'), '.') }} days left</span>
                     @if ($snap->pending > 0)<span style="color:var(--rg-warn);"> &middot; {{ rtrim(rtrim(number_format($snap->pending, 1), '0'), '.') }} pending</span>@endif
                 </span>
             </div>

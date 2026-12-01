@@ -28,7 +28,7 @@
         <button type="submit" class="dot-btn dot-btn-primary">Filter</button>
     </form>
 
-    <div class="dot-card table-scroll" style="overflow-x:auto;">
+    <div class="dot-card table-scroll" tabindex="0" role="region" aria-label="Leave requests" style="overflow-x:auto;">
         <table style="width:100%;border-collapse:collapse;font-size:0.83rem;">
             <thead>
                 <tr style="border-bottom:1px solid var(--rg-rule);">
@@ -53,7 +53,7 @@
                     </td>
                 </tr>
                 @empty
-                <tr><td colspan="{{ $showType ? 5 : 4 }}" class="dot-td" style="padding:1.5rem 1rem;color:#8a8a94;text-align:center;">No leave requests yet.</td></tr>
+                <tr><td colspan="{{ $showType ? 5 : 4 }}" class="dot-td" style="padding:1.5rem 1rem;color:var(--rg-muted);text-align:center;">No leave requests yet.</td></tr>
                 @endforelse
             </tbody>
         </table>

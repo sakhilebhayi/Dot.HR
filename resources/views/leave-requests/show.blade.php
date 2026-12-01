@@ -60,7 +60,7 @@
     <form method="POST" action="{{ route('leave-requests.destroy', $leaveRequest) }}" style="margin-top:1.5rem;" data-confirm="Remove this leave record? It is kept for {{ config('hr.retention_days') }} days, then deleted for good.">
         @csrf
         @method('DELETE')
-        <button type="submit" class="dot-btn dot-btn-ghost" style="color:#fca5a5;">Remove record</button>
+        <button type="submit" class="dot-btn dot-btn-danger">Remove record</button>
     </form>
     @endif
 </div>

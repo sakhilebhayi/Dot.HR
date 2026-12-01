@@ -14,7 +14,7 @@
     <x-flash />
     @error('type')<div class="dot-flash dot-flash-err" role="alert">{{ $message }}</div>@enderror
 
-    <div class="dot-card table-scroll" style="overflow-x:auto;">
+    <div class="dot-card table-scroll" tabindex="0" role="region" aria-label="Leave types" style="overflow-x:auto;">
         <table style="width:100%;border-collapse:collapse;font-size:0.83rem;">
             <thead>
                 <tr style="border-bottom:1px solid var(--rg-rule);">
