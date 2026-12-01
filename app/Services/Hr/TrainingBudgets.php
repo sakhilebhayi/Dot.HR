@@ -4,6 +4,7 @@ namespace App\Services\Hr;
 
 use App\Models\TrainingBudget;
 use App\Models\TrainingRecord;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -25,7 +26,13 @@ final class TrainingBudgets
             return collect();
         }
 
+        // EA-9 (P-02): only records whose cost date can fall inside some budget's period are read (same date as costDate()).
+        $from = $budgets->min('starts_on');
+        $to = $budgets->max('ends_on');
         $records = TrainingRecord::query()->whereIn('status', ['planned', 'completed'])->where('paid_by', 'business')
+            ->whereRaw('date(coalesce(completed_on, starts_on, decided_at)) between ? and ?', [
+                Carbon::parse($from)->toDateString(), Carbon::parse($to)->toDateString(),
+            ])
             ->with('employee.position:id,department')->get();
 
         return $budgets->map(function (TrainingBudget $budget) use ($records) {

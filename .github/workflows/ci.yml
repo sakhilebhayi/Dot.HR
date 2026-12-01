@@ -145,8 +145,9 @@ jobs:
       - name: composer validate
         run: composer validate --strict --no-check-publish
 
-      - name: composer audit (runtime and dev)
-        run: composer audit --locked
+      # EA-9: the gate blocks on runtime advisories only; a dev-only advisory must never stop an urgent production deploy.
+      - name: composer audit (runtime)
+        run: composer audit --locked --no-dev
 
       - name: npm audit (runtime dependencies)
         run: npm audit --omit=dev --audit-level=high

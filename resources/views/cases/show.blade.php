@@ -220,7 +220,7 @@
                             <summary class="dot-btn dot-btn-ghost" style="list-style:none;">Record that it was reported</summary>
                             <form method="POST" action="{{ route('cases.reported', $case) }}" style="display:flex;gap:6px;align-items:end;margin-top:8px;flex-wrap:wrap;">
                                 @csrf
-                                <div><label for="r-on">Reported on</label><input id="r-on" name="reported_on" type="date" class="dot-input" max="{{ now()->toDateString() }}" required></div>
+                                <div><label for="r-on">Reported on</label><input id="r-on" name="reported_on" type="date" class="dot-input" max="{{ \App\Support\Hr\LocalTime::today()->toDateString() }}" required></div>
                                 <button type="submit" class="dot-btn">Save</button>
                             </form>
                         </details>

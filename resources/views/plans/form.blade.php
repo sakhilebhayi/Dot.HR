@@ -4,7 +4,7 @@
         $editing = $plan !== null;
         $rows = old('objectives', $editing ? $plan->objectives->map(fn ($o) => ['title' => $o->title, 'measure' => $o->measure, 'due_on' => $o->due_on?->toDateString()])->all() : []);
         $rows = array_pad(array_values($rows), min(8, max(3, count($rows) + 1)), ['title' => '', 'measure' => '', 'due_on' => '']);
-        $start = old('starts_on', $plan?->starts_on?->toDateString() ?? now()->toDateString());
+        $start = old('starts_on', $plan?->starts_on?->toDateString() ?? \App\Support\Hr\LocalTime::today()->toDateString());
     @endphp
     <p class="dot-note" style="margin:0 0 6px;"><a href="{{ $editing ? route('plans.show', $plan) : route('plans.index') }}">{{ $editing ? $plan->reference() : 'Improvement plans' }}</a></p>
     <h1 style="margin:0;">{{ $editing ? 'Edit the draft' : 'Draft an improvement plan' }}</h1>

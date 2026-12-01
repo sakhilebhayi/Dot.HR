@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Hr\Audit;
 use App\Services\Hr\Cases;
 use App\Support\Hr\HrAccess;
+use App\Support\Hr\LocalTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -75,7 +76,7 @@ class CaseController extends Controller
             'respondent_employee_id' => ['nullable', Rule::prohibitedIf($type !== 'grievance'), 'different:employee_id', Rule::exists('employees', 'id')->where('team_id', $teamId)],
             'title' => ['required', 'string', 'min:3', 'max:160'],
             'summary' => ['required', 'string', 'min:10', 'max:10000'],
-            'occurred_on' => ['nullable', 'date', 'before_or_equal:today'],
+            'occurred_on' => ['nullable', 'date', 'before_or_equal:'.LocalTime::today()->toDateString()],
             'handler_user_id' => ['nullable', 'integer'],
             'restricted' => ['nullable', 'boolean'],
         ]);
@@ -217,7 +218,7 @@ class CaseController extends Controller
     public function reported(Request $request, HrCase $case): RedirectResponse
     {
         $this->see($request, $case);
-        $data = $request->validate(['reported_on' => ['required', 'date', 'before_or_equal:today']]);
+        $data = $request->validate(['reported_on' => ['required', 'date', 'before_or_equal:'.LocalTime::today()->toDateString()]]);
         $this->cases->markReported($case, Carbon::parse($data['reported_on']), $request->user());
 
         return $this->back($case, 'Recorded as reported.');

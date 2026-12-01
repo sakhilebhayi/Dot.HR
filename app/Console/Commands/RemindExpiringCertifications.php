@@ -62,6 +62,7 @@ class RemindExpiringCertifications extends Command
                             $person->notify(new LifecycleNotification(
                                 'Your '.$cert->name.' expires soon',
                                 'It expires on '.$when.'. Renew it and give HR the new certificate.',
+                                route('my-work.index').'#certifications', // EA-9: an optional reminder (E-08)
                                 teamId: $team->id,
                             ));
                         }

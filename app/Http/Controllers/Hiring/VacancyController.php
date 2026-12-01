@@ -190,7 +190,7 @@ class VacancyController extends Controller
             'hours' => ['nullable', 'string', 'max:120'],
             'openings' => ['required', 'integer', 'min:1', 'max:500'],
             'starts_on' => ['nullable', 'date'],
-            'closes_on' => ['nullable', 'date', 'after_or_equal:today'],
+            'closes_on' => ['nullable', 'date', 'after_or_equal:'.LocalTime::today()->toDateString()],
             'screening_questions' => ['nullable', 'string', 'max:2000'],
         ], [
             'location.required' => 'Say where the work is, unless it is fully remote.',

@@ -12,6 +12,7 @@ use App\Models\Vacancy;
 use App\Notifications\CandidateUpdateNotification;
 use App\Services\Recruitment\SkillMatch;
 use App\Support\Hr\HrAccess;
+use App\Support\Hr\LocalTime;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -255,7 +256,7 @@ class ApplicationController extends Controller
             'pay_basis' => ['required', Rule::in(array_keys(Vacancy::PAY_BASES))],
             'pay_amount' => ['exclude_unless:pay_basis,salary,hourly,daily,project', 'required', 'numeric', 'min:0', 'max:9999999999'],
             'currency' => ['required', 'string', 'size:3', 'alpha'],
-            'starts_on' => ['required', 'date', 'after_or_equal:today'],
+            'starts_on' => ['required', 'date', 'after_or_equal:'.LocalTime::today()->toDateString()],
             'terms' => ['nullable', 'string', 'max:6000'],
             'send' => ['nullable', 'boolean'],
         ]);
@@ -279,7 +280,8 @@ class ApplicationController extends Controller
         try {
             $offer->save();
         } catch (UniqueConstraintViolationException) {
-            abort(422, 'This application already has an offer in progress. Withdraw it first.');
+            // EA-9 (N-7): the same plain answer as the check above, on the page, not a bare error page.
+            return back()->with('error', 'This application already has an offer in progress. Withdraw it first.');
         }
 
         $application->record('offer.drafted', $request->user()->id, ['offer_id' => $offer->id]);

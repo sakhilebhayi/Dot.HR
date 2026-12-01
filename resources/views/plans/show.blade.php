@@ -80,7 +80,7 @@
                     <form method="POST" action="{{ route('plans.check-ins.store', $plan) }}" style="display:grid;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--rg-rule);">
                         @csrf
                         <div class="rg-form-row rg-form-row--lead">
-                            <div><label for="ci-on">Held on</label><input id="ci-on" name="held_on" type="date" class="dot-input" required value="{{ now()->toDateString() }}" min="{{ $plan->starts_on->toDateString() }}" max="{{ now()->toDateString() }}"></div>
+                            <div><label for="ci-on">Held on</label><input id="ci-on" name="held_on" type="date" class="dot-input" required value="{{ \App\Support\Hr\LocalTime::today()->toDateString() }}" min="{{ $plan->starts_on->toDateString() }}" max="{{ \App\Support\Hr\LocalTime::today()->toDateString() }}"></div>
                             <div><label for="ci-notes">What you discussed, and what happens next</label><textarea id="ci-notes" name="notes" class="dot-input" rows="3" minlength="10" maxlength="10000" required></textarea></div>
                         </div>
                         <fieldset style="border:0;margin:0;padding:0;display:grid;gap:6px;">

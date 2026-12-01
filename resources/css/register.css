@@ -377,3 +377,6 @@ html.dark .dot-note a:not([class]) { color: var(--rg-accent); }
 .rg-prose ul { list-style: disc; }
 .rg-prose ol { list-style: decimal; }
 .rg-pager { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* EA-9: list entries whose title must be an h2 for heading order (same look as the h4 entries). */
+.rg-entry .rg-entry__title { margin: 0; font-size: 14.5px; font-weight: 500; }

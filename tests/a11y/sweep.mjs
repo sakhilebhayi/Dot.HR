@@ -26,7 +26,7 @@ for (const scheme of ['light','dark']) for (const w of [1440,390]) {
   for (const u of priv) out.push(await check(u));
   await c.close();
 }
-await b.close(); fs.writeFileSync(process.env.OUT||'a11y-results.json',JSON.stringify(out,null,1));
+await b.close(); fs.writeFileSync(process.env.OUT||(await import('os')).tmpdir()+'/hr-a11y-results.json',JSON.stringify(out,null,1));
 const bad=out.filter(x=>x.viol?.length||x.status!==200||x.overflow>0||x.h1!==1||x.errs?.length);
 console.log('states',out.length,'serious/critical-clean',out.filter(x=>!x.viol?.length).length);
 const titles={}; out.filter(x=>x.scheme==='light'&&x.w===1440).forEach(x=>titles[x.title]=(titles[x.title]||0)+1);

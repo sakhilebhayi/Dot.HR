@@ -22,7 +22,7 @@
         @forelse ($notifications as $notification)
             <a href="{{ route('notifications.open', $notification->id) }}" class="rg-entry" style="text-decoration:none;color:inherit;">
                 <div style="min-width:0;">
-                    <h4>{{ $notification->data['title'] ?? 'Notification' }}</h4>
+                    <h2 class="rg-entry__title">{{ $notification->data['title'] ?? 'Notification' }}</h2>
                     <div class="m">{{ $notification->data['message'] ?? '' }} · {{ $notification->created_at->diffForHumans() }}</div>
                 </div>
                 @if (! $notification->read_at)

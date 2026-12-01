@@ -10,7 +10,7 @@ wrong. Deployment itself is in `deployment.md`.
 | `GET /up` | 200 when PHP and Laravel boot | "is the site there at all" |
 | `GET /ready` | 200 when Dot.HR can work, 503 when it cannot | uptime monitor and Dot.Guardian |
 
-`/ready` returns JSON with four checks and nothing else (no host, no credentials, no counts of
+`/ready` returns JSON with six checks and nothing else (no host, no credentials, no counts of
 anyone's data):
 
 - `database` — answers a query and has no pending migrations (`pending_migrations`).
@@ -18,6 +18,10 @@ anyone's data):
 - `storage` — `storage/framework/cache` and `storage/logs` are writable.
 - `scheduler` — `hr:heartbeat` ran in the last 15 minutes (`last_run_seconds_ago`). Right after
   a deploy or a cache clear it reports `null` (unknown, still 200) until the first beat.
+- `retention` — always ok; `paused: true` while the essential-only cron order skips the retention jobs (EA-3).
+- `queue` — fails when the oldest waiting job is over 30 minutes old (the worker has stopped); also shows how many jobs
+  wait and how many failed (EA-4). Failed jobs older than 30 days are pruned by `queue:prune-failed` (paused under the
+  order, so the count can only grow until it is lifted).
 
 **Owner step:** point the uptime monitor at `https://hr.infodot.co.za/ready` and alert on any
 non-200. A 503 with only `scheduler.ok = false` means the cron line is missing — see
@@ -38,7 +42,7 @@ The others are scheduled but skipped; `/ready` reports `checks.retention.paused`
 | `hr:sweep-files` | 03:40 | paused | stored files no record refers to |
 | `hr:publish-metrics` | 02:10 UTC | paused | daily aggregates to Dot.Analytics (only when configured) |
 
-The queue worker (`queue:work --stop-when-empty`, every two minutes) is not a scheduled job and always runs; `/ready`
+The queue worker (`queue:work --stop-when-empty`, started by InfoDot's runner) is not a scheduled job and always runs; `/ready`
 fails when queued work waits more than 30 minutes (`checks.queue`).
 
 ## 3. Retention (POPIA s14)

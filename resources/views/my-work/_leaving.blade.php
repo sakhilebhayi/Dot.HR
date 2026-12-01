@@ -1,7 +1,7 @@
 {{-- Leaving (brief §15), the person's side: notice in writing, the exit interview if they want
      it, and their certificate of service. --}}
 @php
-    $minimum = \App\Models\Resignation::minimumNoticeDays($employee->start_date, today());
+    $minimum = \App\Models\Resignation::minimumNoticeDays($employee->start_date, \App\Support\Hr\LocalTime::today());
 @endphp
 <div class="dot-card dot-card--pad" id="leaving">
     <div class="dot-label">Leaving</div>
@@ -32,10 +32,10 @@
             <form method="POST" action="{{ route('my-work.resign') }}" style="display:grid;gap:10px;margin-top:10px;" data-confirm="Send your resignation to HR? Notice once given stands unless HR agrees otherwise.">
                 @csrf
                 <p class="dot-note" style="margin:0;">
-                    This is your notice in writing. For your length of service the law's minimum notice is {{ $minimum / 7 }} {{ Str::plural('week', $minimum / 7) }} (BCEA s37), so your last day would be {{ today()->addDays($minimum)->format('j F Y') }} at the earliest, unless your contract asks for longer or HR agrees to less.
+                    This is your notice in writing. For your length of service the law's minimum notice is {{ $minimum / 7 }} {{ Str::plural('week', $minimum / 7) }} (BCEA s37), so your last day would be {{ \App\Support\Hr\LocalTime::today()->addDays($minimum)->format('j F Y') }} at the earliest, unless your contract asks for longer or HR agrees to less.
                 </p>
                 <div class="rg-form-row">
-                    <div><label for="rs-last">Your last working day</label><input id="rs-last" name="last_day" type="date" class="dot-input" required min="{{ today()->toDateString() }}" value="{{ old('last_day', today()->addDays($minimum)->toDateString()) }}"></div>
+                    <div><label for="rs-last">Your last working day</label><input id="rs-last" name="last_day" type="date" class="dot-input" required min="{{ \App\Support\Hr\LocalTime::today()->toDateString() }}" value="{{ old('last_day', \App\Support\Hr\LocalTime::today()->addDays($minimum)->toDateString()) }}"></div>
                     <div>
                         <label for="rs-reason">Why, if you want to say</label>
                         <select id="rs-reason" name="reason" class="dot-input">

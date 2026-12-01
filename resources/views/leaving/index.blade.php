@@ -34,7 +34,7 @@
                                 @endif
                                 <form method="POST" action="{{ route('leaving.acknowledge', $r) }}" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:10px;">
                                     @csrf
-                                    <div><label for="ag-{{ $r->id }}">Agreed last day, if different</label><input id="ag-{{ $r->id }}" name="agreed_last_day" type="date" class="dot-input" min="{{ today()->toDateString() }}"></div>
+                                    <div><label for="ag-{{ $r->id }}">Agreed last day, if different</label><input id="ag-{{ $r->id }}" name="agreed_last_day" type="date" class="dot-input" min="{{ \App\Support\Hr\LocalTime::today()->toDateString() }}"></div>
                                     <label class="dot-note" style="display:inline-flex;gap:6px;align-items:center;margin:0 0 8px;"><input type="checkbox" name="offer_interview" value="1" checked> Offer an exit interview</label>
                                     <button type="submit" class="dot-btn dot-btn-primary" style="margin-bottom:2px;">Acknowledge and start offboarding</button>
                                 </form>
@@ -61,7 +61,7 @@
                             <h4>{{ $r->employee->fullName() }}</h4>
                             <div class="m">Last day {{ $r->leavingOn()->format('l j M Y') }}{{ $r->agreed_last_day ? ', agreed' : '' }}</div>
                         </div>
-                        <span class="dot-badge {{ $r->leavingOn()->isPast() ? 'dot-badge-muted' : 'dot-badge-accent' }}">{{ $r->leavingOn()->isPast() ? 'Left' : today()->diffInDays($r->leavingOn()).' days to go' }}</span>
+                        <span class="dot-badge {{ $r->leavingOn()->isPast() ? 'dot-badge-muted' : 'dot-badge-accent' }}">{{ $r->leavingOn()->isPast() ? 'Left' : \App\Support\Hr\LocalTime::today()->diffInDays($r->leavingOn()).' days to go' }}</span>
                     </a>
                 @empty
                     <p class="dot-note" style="margin:6px 0 0;">Nobody.</p>

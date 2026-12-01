@@ -33,7 +33,11 @@ final class PayrollInputs
      */
     public function rows(CarbonImmutable $from, CarbonImmutable $to): array
     {
-        $people = Employee::query()->where('employment_type', '!=', 'contractor')
+        // EA-9 (N-1): someone removed from the records during or after the period was still paid in it, so their hours,
+        // leave and last day stay in the period's inputs (removal hides them from everyday lists, not from payroll).
+        $people = Employee::query()->withTrashed()
+            ->where(fn ($q) => $q->whereNull('deleted_at')->orWhere('deleted_at', '>=', $from->startOfDay()))
+            ->where('employment_type', '!=', 'contractor')
             ->where(fn ($q) => $q->whereNull('start_date')->orWhereDate('start_date', '<=', $to))
             ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $from))
             ->where(fn ($q) => $q->where('status', '!=', 'terminated')->orWhereNotNull('end_date'))

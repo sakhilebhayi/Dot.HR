@@ -6,6 +6,7 @@ use App\Models\HrCase;
 use App\Models\HrCaseEntry;
 use App\Services\Hr\Cases;
 use App\Support\Hr\HrAccess;
+use App\Support\Hr\LocalTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -30,7 +31,7 @@ class MyCaseController extends Controller
             'title' => ['required', 'string', 'min:3', 'max:160'],
             'summary' => ['required', 'string', 'min:10', 'max:10000'],
             'about' => ['nullable', 'string', 'max:160'],
-            'occurred_on' => ['nullable', 'date', 'before_or_equal:today'],
+            'occurred_on' => ['nullable', 'date', 'before_or_equal:'.LocalTime::today()->toDateString()],
             'owner_only' => ['nullable', 'boolean'],
         ]);
 

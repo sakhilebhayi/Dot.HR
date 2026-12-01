@@ -81,14 +81,17 @@ class PurgeExpiredHrRecords extends Command
                 ->where(fn ($q) => $q->whereNull('hr_cases.closed_at')->orWhere('hr_cases.closed_at', '>', $caseCutoff)));
     }
 
-    /** Deletes the stored files of this person's documents and contractor invoices (the rows go with the employee). */
-    private function deleteFiles(Employee $employee): void
+    /**
+     * The stored files of this person's documents and contractor invoices (the rows go with the employee).
+     *
+     * @return list<string>
+     */
+    private function filePaths(Employee $employee): array
     {
-        $files = app(EncryptedFiles::class);
-
-        DB::table('hr_documents')->where('employee_id', $employee->id)->pluck('path')->each(fn ($path) => $files->delete($path));
-        DB::table('contractor_invoices')->whereIn('engagement_id', DB::table('engagements')->where('employee_id', $employee->id)->select('id'))
-            ->whereNotNull('file_path')->pluck('file_path')->each(fn ($path) => $files->delete($path));
+        return DB::table('hr_documents')->where('employee_id', $employee->id)->pluck('path')
+            ->merge(DB::table('contractor_invoices')->whereIn('engagement_id', DB::table('engagements')->where('employee_id', $employee->id)->select('id'))
+                ->whereNotNull('file_path')->pluck('file_path'))
+            ->filter()->map(fn ($path) => (string) $path)->values()->all();
     }
 
     /** @return array{0: int, 1: int} */
@@ -116,14 +119,25 @@ class PurgeExpiredHrRecords extends Command
             $batch = $this->expired($cutoff)->orderBy('id')->limit(self::BATCH)->get();
 
             foreach ($batch as $employee) {
-                $this->deleteFiles($employee);
+                // EA-9 (N-3): the person's rows go in one transaction; their stored files are deleted only once that has
+                // committed, so a failed delete never leaves records pointing at files that are gone.
+                $paths = $this->filePaths($employee);
 
-                LeaveRequest::withTrashed()->where('employee_id', $employee->id)->get()->each(function (LeaveRequest $request) use (&$leave): void {
-                    $request->forceDelete();
-                    $leave++;
+                $leave += DB::transaction(function () use ($employee): int {
+                    $removed = 0;
+                    LeaveRequest::withTrashed()->where('employee_id', $employee->id)->get()->each(function (LeaveRequest $request) use (&$removed): void {
+                        $request->forceDelete();
+                        $removed++;
+                    });
+                    $employee->forceDelete();
+
+                    return $removed;
                 });
 
-                $employee->forceDelete();
+                $files = app(EncryptedFiles::class);
+                foreach ($paths as $path) {
+                    $files->delete($path);
+                }
                 $employees++;
             }
         } while ($batch->count() === self::BATCH);

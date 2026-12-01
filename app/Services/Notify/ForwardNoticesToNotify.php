@@ -60,8 +60,10 @@ final class ForwardNoticesToNotify
     public static function isOptional(?string $url): bool
     {
         $path = (string) parse_url((string) $url, PHP_URL_PATH);
+        $fragment = (string) parse_url((string) $url, PHP_URL_FRAGMENT);
 
-        return preg_match('#^/(my-work/)?(learning|training|feedback|competencies|certifications)(/|$)|^/(my-work/)?(schedule/)?swaps(/|$)#', $path) === 1;
+        return $fragment === 'certifications'
+            || preg_match('#^/(my-work/)?(learning|training|feedback|competencies|certifications)(/|$)|^/(my-work/)?(schedule/)?swaps(/|$)#', $path) === 1;
     }
 
     private function forward(object $notice, User $recipient, string $id): void

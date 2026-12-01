@@ -7,6 +7,7 @@ use App\Models\Application;
 use App\Models\ProfessionalProfile;
 use App\Models\ProfileEntry;
 use App\Models\Team;
+use App\Support\Hr\LocalTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -120,7 +121,7 @@ class ProfessionalProfileController extends Controller
             'kind' => ['required', Rule::in(array_keys(ProfileEntry::KINDS))],
             'title' => ['required', 'string', 'max:140'],
             'organisation' => ['nullable', 'string', 'max:140'],
-            'started_on' => ['nullable', 'date', 'before_or_equal:today'],
+            'started_on' => ['nullable', 'date', 'before_or_equal:'.LocalTime::today()->toDateString()],
             'ended_on' => ['nullable', 'date', 'after_or_equal:started_on'],
             'is_current' => ['nullable', 'boolean'],
             'expires_on' => ['nullable', 'date'],

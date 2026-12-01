@@ -1,19 +1,38 @@
-# EA-8 (O-04): weekly update pull requests for PHP, JavaScript and the workflow actions. Security updates also need
-# "Dependabot alerts" and "Dependabot security updates" switched on in the repository settings (owner).
+# EA-8 (O-04), EA-9: weekly update pull requests, grouped per ecosystem, minor and patch only. Major upgrades (Livewire,
+# Tailwind, PHPUnit, actions) are planned work, not automatic PRs. Security updates also need "Dependabot alerts" and
+# "Dependabot security updates" switched on in the repository settings (owner).
 version: 2
 updates:
   - package-ecosystem: composer
     directory: "/"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
+    groups:
+      composer-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: "/"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

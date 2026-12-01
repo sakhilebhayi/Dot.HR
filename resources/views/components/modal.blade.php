@@ -21,6 +21,7 @@ $maxWidth = [
     class="jetstream-modal rg-modal"
     role="dialog"
     aria-modal="true"
+    aria-labelledby="{{ $id }}-title"
     style="display: none;"
 >
     <div x-show="show" class="fixed inset-0 transform transition-all" x-on:click="show = false" x-transition:enter="ease-out duration-300"

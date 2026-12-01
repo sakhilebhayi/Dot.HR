@@ -38,7 +38,9 @@ class EnsureCompanyEntitled
     private const ALWAYS_OPEN = [
         'logout', 'current-team.update',
         // A person's own POPIA data-subject access is never paywalled or switched off (R-61).
-        'employees.personal-data', 'my-work.data', 'me.data', 'account.erase',
+        // EA-9 (NEW-1): only a person's OWN data routes; the HR export of an employee's file (employees.personal-data) is an
+        // administrator's tool and goes through every check, InfoDot membership included.
+        'my-work.data', 'me.data', 'account.erase',
     ];
 
     /** The word refusal() gives when InfoDot has switched Dot.HR off (R-61); it is not a status InfoDot sends. */

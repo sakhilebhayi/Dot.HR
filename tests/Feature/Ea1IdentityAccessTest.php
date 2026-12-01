@@ -165,6 +165,12 @@ class Ea1IdentityAccessTest extends TestCase
 
         app(HrProvisioner::class)->afterSignIn($leaver, ['sub' => 'leaver-uuid', 'email' => $leaver->email, 'name' => 'L']);
 
+        // EA-9 (NEW-3): the first answer only shuts them out; a confirming answer a minute later removes them.
+        $this->assertTrue($leaver->fresh()->belongsToTeam($team));
+        $this->assertNotSame($team->id, $leaver->fresh()->current_team_id);
+        $this->travel(61)->seconds();
+        app(HrProvisioner::class)->afterSignIn($leaver->fresh(), ['sub' => 'leaver-uuid', 'email' => $leaver->email, 'name' => 'L']);
+
         $this->assertFalse($leaver->fresh()->belongsToTeam($team));
         $this->assertNotSame($team->id, $leaver->fresh()->current_team_id);
         $this->assertTrue(HrAuditLog::withoutTeamScope(fn () => HrAuditLog::query()->where('team_id', $team->id)
@@ -202,6 +208,11 @@ class Ea1IdentityAccessTest extends TestCase
         cache()->flush();
 
         $this->actingAs($person)->get(route('employees.index'))->assertRedirect(route('dashboard'));
+        $this->assertTrue($person->fresh()->belongsToTeam($team), 'shut out at once, removed only once confirmed');
+
+        $this->travel(61)->seconds();
+        $person->fresh()->switchTeam($team);
+        $this->actingAs($person->fresh())->get(route('employees.index'))->assertRedirect(route('dashboard'));
         $this->assertFalse($person->fresh()->belongsToTeam($team));
     }
 
@@ -230,9 +241,59 @@ class Ea1IdentityAccessTest extends TestCase
         $this->members['admin-uuid'] = ['role' => 'admin'];
 
         app(HrProvisioner::class)->afterSignIn($owner, ['sub' => 'owner-uuid', 'email' => $owner->email, 'name' => 'O']);
+        $this->assertSame($owner->id, $team->fresh()->user_id, 'not yet: one answer is not enough');
+        $this->travel(61)->seconds();
+        app(HrProvisioner::class)->afterSignIn($owner->fresh(), ['sub' => 'owner-uuid', 'email' => $owner->email, 'name' => 'O']);
 
         $this->assertSame($admin->id, $team->fresh()->user_id);
         $this->assertFalse($owner->fresh()->belongsToTeam($team->fresh()));
+    }
+
+    public function test_a_passing_suspension_in_infodot_changes_nothing(): void
+    {
+        // EA-9 (NEW-3): one "not a member" answer, then "member" again: no membership or ownership changes.
+        $owner = $this->owner();
+        $team = $this->company($owner);
+        $this->joined($team, 'admin', 'admin-uuid');
+        $this->members['admin-uuid'] = ['role' => 'admin'];
+        $this->members['owner-uuid'] = null;
+
+        app(HrProvisioner::class)->afterSignIn($owner, ['sub' => 'owner-uuid', 'email' => $owner->email, 'name' => 'O']);
+        $this->members['owner-uuid'] = ['role' => 'owner'];
+        $this->travel(61)->seconds();
+        app(HrProvisioner::class)->afterSignIn($owner->fresh(), ['sub' => 'owner-uuid', 'email' => $owner->email, 'name' => 'O']);
+        $this->members['owner-uuid'] = null;
+        $this->travel(61)->seconds();
+        app(HrProvisioner::class)->afterSignIn($owner->fresh(), ['sub' => 'owner-uuid', 'email' => $owner->email, 'name' => 'O']);
+
+        $this->assertSame($owner->id, $team->fresh()->user_id, 'the earlier suspension was forgotten when InfoDot said member again');
+    }
+
+    public function test_an_owner_who_left_with_no_confirmed_successor_is_shut_out(): void
+    {
+        // EA-9 (NEW-2a): nothing can be handed over, so the data stays put but the leaver cannot act in the company.
+        $owner = $this->owner();
+        $team = $this->company($owner);
+        $this->employeeIn($team);
+        $this->members['owner-uuid'] = null;
+
+        $this->actingAs($owner->fresh())->get(route('employees.index'))->assertRedirect(route('dashboard'));
+        $this->travel(61)->seconds();
+        $owner->fresh()->switchTeam($team);
+        $this->actingAs($owner->fresh())->get(route('employees.index'))->assertRedirect(route('dashboard'));
+        $this->assertSame($owner->id, $team->fresh()->user_id);
+    }
+
+    public function test_the_hr_export_of_an_employees_file_is_closed_to_someone_infodot_removed(): void
+    {
+        // EA-9 (NEW-1): the administrator's export goes through the membership check like every HR page.
+        $owner = $this->owner();
+        $team = $this->company($owner);
+        $admin = $this->joined($team, 'admin', 'admin-uuid');
+        $record = $this->employeeIn($team);
+        $this->members['admin-uuid'] = null;
+
+        $this->actingAs($admin)->get(route('employees.personal-data', $record))->assertRedirect(route('dashboard'));
     }
 
     // ── T-02 ─────────────────────────────────────────────────────────────────
