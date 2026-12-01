@@ -153,7 +153,7 @@ class Employee extends Model
             return (bool) $this->attributes['is_on_leave'];
         }
 
-        $day = ($on ?? now())->toDateString();
+        $day = ($on ?? LocalTime::today())->toDateString();
 
         return $this->leaveRequests()
             ->withoutGlobalScope('team') // already constrained to this employee, who was loaded under the scope
@@ -201,7 +201,7 @@ class Employee extends Model
     /** Employed and not away on $on (default: today). */
     public function scopeAtWork(Builder $query, ?CarbonInterface $on = null): void
     {
-        $day = ($on ?? now())->toDateString();
+        $day = ($on ?? LocalTime::today())->toDateString();
 
         $query->where('employees.status', '!=', 'terminated')->whereNotIn('employees.id', LeaveRequest::withoutGlobalScope('team')
             ->select('employee_id')
@@ -213,7 +213,7 @@ class Employee extends Model
     /** Employees with approved leave covering $on (default: today). */
     public function scopeOnLeaveOn(Builder $query, ?CarbonInterface $on = null): void
     {
-        $day = ($on ?? now())->toDateString();
+        $day = ($on ?? LocalTime::today())->toDateString();
 
         $query->where('employees.status', '!=', 'terminated')->whereIn('employees.id', LeaveRequest::withoutGlobalScope('team')
             ->select('employee_id')

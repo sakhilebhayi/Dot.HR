@@ -158,7 +158,7 @@
                 <p class="dot-note" style="margin:0;">Completed training for a period, as CSV: who, which course, by whom, when, hours, cost and who paid. The material a skills-development report is built from.</p>
                 <div class="rg-form-row">
                     <div><label for="r-from">From</label><input id="r-from" name="from" type="date" class="dot-input" value="{{ now()->startOfYear()->toDateString() }}"></div>
-                    <div><label for="r-to">To</label><input id="r-to" name="to" type="date" class="dot-input" value="{{ now()->toDateString() }}"></div>
+                    <div><label for="r-to">To</label><input id="r-to" name="to" type="date" class="dot-input" value="{{ \App\Support\Hr\LocalTime::today()->toDateString() }}"></div>
                 </div>
                 <div><button type="submit" class="dot-btn">Download CSV</button></div>
             </form>

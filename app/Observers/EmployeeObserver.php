@@ -52,7 +52,8 @@ class EmployeeObserver
         // now, on the audit trail, instead of waiting forever and blocking payroll sign-off. Approved leave is history and stays.
         LeaveRequest::query()->where('employee_id', $employee->id)->where('status', LeaveRequest::STATUS_PENDING)->get()
             ->each(function (LeaveRequest $request) {
-                $request->forceFill(['status' => LeaveRequest::STATUS_CANCELLED])->save();
+                // EA-9 (N-5): saved quietly so the leave observer does not write a second, generic audit entry.
+                $request->forceFill(['status' => LeaveRequest::STATUS_CANCELLED])->saveQuietly();
                 Audit::record('leave.cancelled_on_removal', $request, ['status'], ['status' => ['from' => LeaveRequest::STATUS_PENDING, 'to' => LeaveRequest::STATUS_CANCELLED]]);
             });
     }

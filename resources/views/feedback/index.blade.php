@@ -86,7 +86,7 @@
                         </div>
                     </fieldset>
                     <div><label for="fb-focus">Anything to focus on (optional)</label><input id="fb-focus" name="focus" class="dot-input" maxlength="500" placeholder="How I run the Monday stock meeting"></div>
-                    <div><label for="fb-due">Answers by</label><input id="fb-due" name="due_on" type="date" class="dot-input" required min="{{ now()->toDateString() }}" value="{{ now()->addWeeks(2)->toDateString() }}"></div>
+                    <div><label for="fb-due">Answers by</label><input id="fb-due" name="due_on" type="date" class="dot-input" required min="{{ \App\Support\Hr\LocalTime::today()->toDateString() }}" value="{{ now()->addWeeks(2)->toDateString() }}"></div>
                     <div><button type="submit" class="dot-btn dot-btn-primary">Ask them</button></div>
                 </form>
             @endif

@@ -48,7 +48,7 @@ class LeavingController extends Controller
     public function acknowledge(Request $request, Resignation $resignation): RedirectResponse
     {
         $this->admin($request);
-        $data = $request->validate(['agreed_last_day' => ['nullable', 'date', 'after_or_equal:today'], 'offer_interview' => ['nullable', 'boolean']]);
+        $data = $request->validate(['agreed_last_day' => ['nullable', 'date', 'after_or_equal:'.LocalTime::today()->toDateString()], 'offer_interview' => ['nullable', 'boolean']]);
 
         $this->leaving->acknowledge($resignation, isset($data['agreed_last_day']) ? Carbon::parse($data['agreed_last_day']) : null, (bool) ($data['offer_interview'] ?? false), $request->user());
 

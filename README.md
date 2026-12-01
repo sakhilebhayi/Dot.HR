@@ -8,7 +8,7 @@
 
 <br />
 
-![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?style=flat-square&logo=laravel&logoColor=white) ![PHP](https://img.shields.io/badge/PHP-8.3-777BB4?style=flat-square&logo=php&logoColor=white) ![Livewire](https://img.shields.io/badge/Livewire-3-FB70A9?style=flat-square) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?style=flat-square&logo=postgresql&logoColor=white)
+![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?style=flat-square&logo=laravel&logoColor=white) ![PHP](https://img.shields.io/badge/PHP-8.3-777BB4?style=flat-square&logo=php&logoColor=white) ![Livewire](https://img.shields.io/badge/Livewire-3-FB70A9?style=flat-square) ![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?style=flat-square&logo=sqlite&logoColor=white)
 
 <br /><br />
 
@@ -20,9 +20,10 @@
 
 ## Status
 
-Runs and is tested: `php artisan test` (SQLite in memory) covers the policies, the leave rules, the audit
-trail, retention and the data migration, and the same suite and migrations were run against PostgreSQL.
-It has had no independent security review and no legal review. **Nothing here is a claim of POPIA or GDPR
+Runs and is tested: `php artisan test` (SQLite in memory, as production runs SQLite) covers the policies, the
+leave rules, the audit trail, retention and the data migration; CI also runs PHPStan, Pint, dependency audits and an
+axe-core accessibility sweep. It went through the enterprise readiness audit (docs/programme/EA_ENTERPRISE_AUDIT.md
+and EA_FINAL_REPORT.md), including an independent re-score; it has had no legal review. **Nothing here is a claim of POPIA or GDPR
 compliance**: those depend on how your organisation uses it. What this repository does and does not do
 with personal data is stated plainly in [Personal data](#personal-data) below.
 

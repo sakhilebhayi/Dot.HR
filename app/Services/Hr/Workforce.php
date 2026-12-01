@@ -144,26 +144,30 @@ final class Workforce
             throw new RuntimeException('One stretch cannot be longer than 24 hours.');
         }
 
-        $this->assertWeekOpen($employee, $in);
-        if ($existing) {
-            $this->assertWeekOpen($employee, $existing->clock_in_at);
-        }
+        // EA-9 (N-2): the open-week check and the write are one IMMEDIATE transaction, so a correction can never land
+        // between an approval's recompute and its status change.
+        return DB::transaction(function () use ($employee, $data, $actorId, $existing, $in, $out): AttendanceRecord {
+            $this->assertWeekOpen($employee, $in);
+            if ($existing) {
+                $this->assertWeekOpen($employee, $existing->clock_in_at);
+            }
 
-        $record = $existing ?? new AttendanceRecord;
-        $record->forceFill([
-            'team_id' => $employee->team_id,
-            'employee_id' => $employee->id,
-            'clock_in_at' => $in,
-            'clock_out_at' => $out,
-            'break_minutes' => (int) ($data['break_minutes'] ?? 0),
-            'note' => $data['note'] ?? null,
-            'source' => 'supervisor',
-            'recorded_by' => $actorId,
-        ])->save();
+            $record = $existing ?? new AttendanceRecord;
+            $record->forceFill([
+                'team_id' => $employee->team_id,
+                'employee_id' => $employee->id,
+                'clock_in_at' => $in,
+                'clock_out_at' => $out,
+                'break_minutes' => (int) ($data['break_minutes'] ?? 0),
+                'note' => $data['note'] ?? null,
+                'source' => 'supervisor',
+                'recorded_by' => $actorId,
+            ])->save();
 
-        Audit::record($existing ? 'attendance.corrected' : 'attendance.recorded', $record, ['clock_in_at', 'clock_out_at', 'break_minutes'], [], $employee->team_id);
+            Audit::record($existing ? 'attendance.corrected' : 'attendance.recorded', $record, ['clock_in_at', 'clock_out_at', 'break_minutes'], [], $employee->team_id);
 
-        return $record;
+            return $record;
+        });
     }
 
     /** @return array{worked: int, overtime: int, open: bool} minutes for the week starting $weekStart */

@@ -51,7 +51,7 @@
 
         <div class="rg-form-row">
             <div><label for="c-title">A short title</label><input id="c-title" name="title" class="dot-input" minlength="3" maxlength="160" required value="{{ old('title') }}" placeholder="{{ ['grievance' => 'Shift changes without notice', 'disciplinary' => 'Cash shortage on 14 October', 'incident' => 'Cut hand at the slicer'][$type] }}"></div>
-            <div><label for="c-date">When it happened</label><input id="c-date" name="occurred_on" type="date" class="dot-input" max="{{ now()->toDateString() }}" value="{{ old('occurred_on') }}"></div>
+            <div><label for="c-date">When it happened</label><input id="c-date" name="occurred_on" type="date" class="dot-input" max="{{ \App\Support\Hr\LocalTime::today()->toDateString() }}" value="{{ old('occurred_on') }}"></div>
         </div>
 
         <div>

@@ -82,6 +82,18 @@ class LeavingTest extends TestCase
         $this->actingAs($t->staff)->get(route('my-work.index'))->assertSee(Carbon::parse($agreed)->format('l j F Y'))->assertSee('as agreed with HR')->assertSee('Tell us about your time here');
     }
 
+    public function test_acknowledging_a_resignation_twice_starts_one_offboarding(): void
+    {
+        // EA-9: the compare-and-set on acknowledgement (EA-2 F-07) has its own regression test.
+        $t = $this->team();
+        $resignation = $this->resign($t, now()->addWeeks(6)->toDateString());
+
+        $this->actingAs($t->owner)->post(route('leaving.acknowledge', $resignation), [])->assertRedirect();
+        $this->actingAs($t->owner)->post(route('leaving.acknowledge', $resignation), [])->assertRedirect();
+
+        $this->assertSame(1, LifecycleChecklist::withoutTeamScope(fn () => LifecycleChecklist::query()->where('employee_id', $t->employee->id)->where('process', 'offboarding')->count()));
+    }
+
     public function test_a_resignation_is_withdrawn_only_by_agreement(): void
     {
         $t = $this->team();

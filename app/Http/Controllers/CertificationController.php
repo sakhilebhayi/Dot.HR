@@ -47,7 +47,7 @@ class CertificationController extends Controller
             'employee_id' => ['required', 'integer'],
             'name' => ['required', 'string', 'max:140'],
             'issuer' => ['nullable', 'string', 'max:140'],
-            'issued_on' => ['nullable', 'date', 'before_or_equal:today'],
+            'issued_on' => ['nullable', 'date', 'before_or_equal:'.LocalTime::today()->toDateString()],
             'expires_on' => ['nullable', 'date', 'after_or_equal:issued_on'],
             'verified' => ['nullable', 'boolean'],
         ]);

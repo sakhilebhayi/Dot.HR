@@ -259,6 +259,27 @@ class RecruitmentTest extends TestCase
         $this->actingAs($other)->post(route('me.applications.respond', [$mine->id, 'accept']))->assertNotFound();
     }
 
+    public function test_an_accepted_offer_cannot_be_withdrawn_or_declined_and_a_double_offer_is_refused_plainly(): void
+    {
+        // EA-9: regression tests for the EA-2 compare-and-set on offers (F-07, F-12).
+        $owner = $this->owner();
+        $vacancy = $this->publishedRole($owner);
+        $candidate = $this->candidate();
+        $application = $this->apply($candidate, $vacancy);
+        $offer = ['job_title' => 'Bookkeeper', 'pay_basis' => 'salary', 'pay_amount' => '20000', 'currency' => 'ZAR', 'starts_on' => now()->addMonth()->toDateString(), 'send' => '1'];
+
+        $this->actingAs($owner)->post(route('hiring.applications.offers.store', $application), $offer)->assertRedirect();
+        $this->actingAs($owner)->post(route('hiring.applications.offers.store', $application), $offer)->assertStatus(422);
+        $this->assertSame(1, Offer::withoutTeamScope(fn () => Offer::query()->where('application_id', $application->id)->count()));
+
+        $row = Offer::withoutTeamScope(fn () => Offer::query()->where('application_id', $application->id)->firstOrFail());
+        $this->actingAs($candidate)->post(route('me.applications.respond', [$application->id, 'accept']))->assertRedirect();
+        $this->actingAs($owner)->post(route('hiring.applications.offers.withdraw', [$application, $row->id]))->assertNotFound();
+        $this->actingAs($candidate)->post(route('me.applications.respond', [$application->id, 'decline']))->assertSessionHas('error');
+
+        $this->assertSame('accepted', $row->fresh()->status);
+    }
+
     public function test_recruiting_needs_the_grant_and_hiring_managers_may_only_review(): void
     {
         $owner = $this->owner();

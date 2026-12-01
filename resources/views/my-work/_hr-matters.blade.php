@@ -35,7 +35,7 @@
                         @endforeach
                     </select>
                 </div>
-                <div><label for="gr-date">When it happened (if one day)</label><input id="gr-date" name="occurred_on" type="date" class="dot-input" max="{{ now()->toDateString() }}" value="{{ old('occurred_on') }}"></div>
+                <div><label for="gr-date">When it happened (if one day)</label><input id="gr-date" name="occurred_on" type="date" class="dot-input" max="{{ \App\Support\Hr\LocalTime::today()->toDateString() }}" value="{{ old('occurred_on') }}"></div>
             </div>
             <div><label for="gr-title">In a few words</label><input id="gr-title" name="title" class="dot-input" minlength="3" maxlength="160" required value="{{ old('title') }}"></div>
             <div><label for="gr-summary">What happened, and what you would like done</label><textarea id="gr-summary" name="summary" class="dot-input" rows="5" minlength="10" maxlength="10000" required>{{ old('summary') }}</textarea></div>

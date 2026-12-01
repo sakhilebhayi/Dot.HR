@@ -170,7 +170,7 @@
                         <div class="rg-form-row rg-form-row--3">
                             <div><label for="hc-amount">Amount</label><input id="hc-amount" name="amount" type="number" step="0.01" min="0.01" class="dot-input" required></div>
                             <div><label for="hc-cur">Currency</label><input id="hc-cur" name="currency" class="dot-input" maxlength="3" value="{{ $vacancy->currency ?? 'ZAR' }}" required></div>
-                            <div><label for="hc-on">When</label><input id="hc-on" name="incurred_on" type="date" class="dot-input" required value="{{ now()->toDateString() }}"></div>
+                            <div><label for="hc-on">When</label><input id="hc-on" name="incurred_on" type="date" class="dot-input" required value="{{ \App\Support\Hr\LocalTime::today()->toDateString() }}"></div>
                         </div>
                         <div><button type="submit" class="dot-btn dot-btn-primary">Record it</button></div>
                     </form>
