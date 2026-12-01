@@ -8,7 +8,7 @@ use App\Models\LifecycleChecklist;
 use App\Models\LifecycleTask;
 use App\Models\User;
 use App\Notifications\LifecycleNotification;
-use Illuminate\Support\Carbon;
+use App\Support\Hr\LocalTime;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -115,7 +115,7 @@ final class Lifecycle
                 $employee = $checklist->employee;
                 $employee->forceFill([
                     'status' => 'terminated',
-                    'end_date' => $checklist->last_day ?? Carbon::today(),
+                    'end_date' => $checklist->last_day ?? LocalTime::today(),
                 ])->save();
             }
 

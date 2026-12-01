@@ -10,6 +10,7 @@ use App\Models\ServiceCertificate;
 use App\Services\Hr\Audit;
 use App\Services\Hr\Leaving;
 use App\Support\Hr\HrAccess;
+use App\Support\Hr\LocalTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -34,8 +35,8 @@ class LeavingController extends Controller
                 ->with('employee')->oldest('given_at')->get(),
             // Notice received, leaving soon or left in the last month.
             'leaving' => Resignation::query()->where('status', 'acknowledged')
-                ->where(fn ($q) => $q->whereDate('agreed_last_day', '>=', today()->subDays(30))
-                    ->orWhere(fn ($q) => $q->whereNull('agreed_last_day')->whereDate('last_day', '>=', today()->subDays(30))))
+                ->where(fn ($q) => $q->whereDate('agreed_last_day', '>=', LocalTime::today()->subDays(30))
+                    ->orWhere(fn ($q) => $q->whereNull('agreed_last_day')->whereDate('last_day', '>=', LocalTime::today()->subDays(30))))
                 ->with('employee')->get()
                 ->sortBy(fn (Resignation $r) => $r->leavingOn())->values(),
             'interviews' => ExitInterview::query()->with('employee')->latest('offered_at')->limit(20)->get(),

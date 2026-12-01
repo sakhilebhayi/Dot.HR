@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasTeamScope;
+use App\Support\Hr\LocalTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -100,7 +101,7 @@ class Vacancy extends Model
     /** Published and not past its closing date: the only state anyone outside the business sees. */
     public function isOpen(): bool
     {
-        return $this->status === 'published' && ($this->closes_on === null || ! $this->closes_on->isBefore(today()));
+        return $this->status === 'published' && ($this->closes_on === null || ! $this->closes_on->isBefore(LocalTime::today()));
     }
 
     /**
@@ -114,7 +115,7 @@ class Vacancy extends Model
         // company InfoDot knows.
         $query->whereIn('team_id', Team::query()->recruiting()->select('id'))
             ->where('status', 'published')
-            ->where(fn (Builder $q) => $q->whereNull('closes_on')->orWhereDate('closes_on', '>=', today()));
+            ->where(fn (Builder $q) => $q->whereNull('closes_on')->orWhereDate('closes_on', '>=', LocalTime::today()));
     }
 
     public function payLabel(): string

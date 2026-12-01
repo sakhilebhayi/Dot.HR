@@ -34,7 +34,7 @@ class CertificationController extends Controller
             'positions' => Position::query()->orderBy('title')->get(),
             'requirements' => PositionRequirement::query()->get()->groupBy('position_id'),
             'employees' => Employee::query()->where('status', '!=', 'terminated')->orderBy('first_name')->get(['id', 'first_name', 'last_name']),
-            'all' => EmployeeCertification::query()->with('employee', 'verifier')->orderBy('name')->get(),
+            'all' => EmployeeCertification::query()->with('employee', 'verifier')->orderBy('name')->paginate(50), // EA-7 (P-02)
             'isAdmin' => $access->isAdmin(),
         ]);
     }

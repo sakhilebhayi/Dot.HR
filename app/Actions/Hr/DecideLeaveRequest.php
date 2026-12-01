@@ -3,12 +3,14 @@
 namespace App\Actions\Hr;
 
 use App\Models\LeaveRequest;
+use App\Models\Shift;
 use App\Models\User;
 use App\Notifications\LifecycleNotification;
 use App\Services\Hr\LeaveBalance;
 use App\Services\Hr\LeaveCalendar;
 use App\Services\Notify\NotifyClient;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -71,6 +73,21 @@ class DecideLeaveRequest
         }
 
         return $decided;
+    }
+
+    /**
+     * EA-7 (F-11): shifts the person is rostered on during this leave, so the approver is told to re-roster them (the
+     * roster already refuses new shifts during approved leave, but not the other way round).
+     *
+     * @return Collection<int, Shift>
+     */
+    public function rosterClashes(LeaveRequest $leaveRequest): Collection
+    {
+        return Shift::query()
+            ->whereHas('employees', fn ($q) => $q->whereKey($leaveRequest->employee_id))
+            ->where('starts_at', '<', $leaveRequest->end_date->copy()->addDay()->startOfDay())
+            ->where('ends_at', '>', $leaveRequest->start_date->copy()->startOfDay())
+            ->orderBy('starts_at')->get();
     }
 
     private function assertBalanceStillCovers(LeaveRequest $request): void

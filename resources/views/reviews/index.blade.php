@@ -45,6 +45,7 @@
                 @empty
                     <p class="dot-note" style="margin:0;">Start a cycle, then add the people it covers and who reviews each of them.</p>
                 @endforelse
+                @if ($cycles instanceof \Illuminate\Contracts\Pagination\Paginator) {{ $cycles->links() }} @endif
             </div>
 
             <form method="POST" action="{{ route('reviews.cycles.store') }}" class="dot-card dot-card--pad rg-form-row" style="margin-top:14px;align-items:end;">

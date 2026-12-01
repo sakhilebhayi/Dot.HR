@@ -1,11 +1,11 @@
 <x-app-layout>
 <div class="page-pad">
-    @php $active = $plans->where('status', 'active'); @endphp
+
     <h1 class="rg-greet">
-        @if ($active->isEmpty())
+        @if ($activeCount === 0)
             No improvement plans are running.
         @else
-            <em>{{ $active->count() }} {{ Str::plural('plan', $active->count()) }}</em> {{ $active->count() === 1 ? 'is' : 'are' }} running.
+            <em>{{ $activeCount }} {{ Str::plural('plan', $activeCount) }}</em> {{ $activeCount === 1 ? 'is' : 'are' }} running.
         @endif
     </h1>
     <p class="rg-sub">Time, support and clear objectives for someone whose work is below standard. Seen by HR, the supporting manager and the person, nobody else.</p>
@@ -35,5 +35,6 @@
             <p class="dot-note" style="margin:0;">{{ $admin ? 'No plans yet. Draft one from here or from the person’s record.' : 'No plans name you as the supporting manager.' }}</p>
         @endforelse
     </div>
+    <div style="margin-top:12px;">{{ $plans->links() }}</div>
 </div>
 </x-app-layout>

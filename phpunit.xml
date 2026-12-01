@@ -24,6 +24,8 @@
         <env name="DOT_CRON_ESSENTIAL_ONLY" value="false"/>
         <env name="APP_ENV" value="testing"/>
         <env name="HR_LOCAL_TIMEZONE" value="UTC" force="true"/>
+        <!-- EA-7: tests use dates relative to today; national holidays are tested explicitly (SouthAfricanHolidaysTest). -->
+        <env name="HR_HOLIDAY_CALENDAR" value="none" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null" force="true"/>

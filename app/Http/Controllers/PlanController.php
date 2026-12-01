@@ -33,8 +33,10 @@ class PlanController extends Controller
         abort_unless($access->isAdmin() || (clone $query)->exists(), 403);
 
         return view('plans.index', [
+            // EA-7 (P-02): paged; the headline count is every running plan this person may see.
+            'activeCount' => (clone $query)->where('status', 'active')->count(),
             'plans' => $query->with(['employee', 'manager'])
-                ->orderByRaw("CASE status WHEN 'active' THEN 0 WHEN 'draft' THEN 1 ELSE 2 END")->orderBy('ends_on')->get(),
+                ->orderByRaw("CASE status WHEN 'active' THEN 0 WHEN 'draft' THEN 1 ELSE 2 END")->orderBy('ends_on')->paginate(30),
             'admin' => $access->isAdmin(),
         ]);
     }

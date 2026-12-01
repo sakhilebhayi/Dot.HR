@@ -1,11 +1,11 @@
 <x-app-layout>
 <div class="page-pad">
-    @php $open = $requests->where('status', 'open'); @endphp
+
     <h1 class="rg-greet">
-        @if ($open->isEmpty())
+        @if ($openCount === 0)
             No requests are waiting for HR.
         @else
-            <em>{{ $open->count() }} {{ Str::plural('request', $open->count()) }}</em> waiting for an answer.
+            <em>{{ $openCount }} {{ Str::plural('request', $openCount) }}</em> waiting for an answer.
         @endif
     </h1>
     <p class="rg-sub">What your people asked HR. Only HR administrators see these — never managers or colleagues.</p>
@@ -25,5 +25,6 @@
             <p class="dot-note" style="margin:0;">Nothing yet. Employees raise requests from My work.</p>
         @endforelse
     </div>
+    <div style="margin-top:12px;">{{ $requests->links() }}</div>
 </div>
 </x-app-layout>

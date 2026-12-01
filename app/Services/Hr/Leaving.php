@@ -9,6 +9,7 @@ use App\Models\ServiceCertificate;
 use App\Models\Team;
 use App\Models\User;
 use App\Notifications\LifecycleNotification;
+use App\Support\Hr\LocalTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -35,7 +36,7 @@ final class Leaving
         if (Resignation::query()->where('employee_id', $employee->id)->whereIn('status', ['given', 'acknowledged'])->exists()) {
             throw ValidationException::withMessages(['last_day' => 'You have already given notice. Ask HR if something has changed.']);
         }
-        if ($lastDay->lt(today())) {
+        if ($lastDay->lt(LocalTime::today())) {
             throw ValidationException::withMessages(['last_day' => 'Your last day cannot be in the past.']);
         }
 
@@ -45,7 +46,7 @@ final class Leaving
             'employee_id' => $employee->id,
             'user_id' => $by->id,
             'given_at' => now(),
-            'minimum_notice_days' => Resignation::minimumNoticeDays($employee->start_date, today()),
+            'minimum_notice_days' => Resignation::minimumNoticeDays($employee->start_date, LocalTime::today()),
             'status' => 'given',
         ])->save();
 

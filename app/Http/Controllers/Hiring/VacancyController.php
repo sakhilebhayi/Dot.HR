@@ -12,6 +12,7 @@ use App\Services\Hr\Audit;
 use App\Services\Intelligence\InternalTalent;
 use App\Services\Recruitment\SkillMatch;
 use App\Support\Hr\HrAccess;
+use App\Support\Hr\LocalTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -100,7 +101,7 @@ class VacancyController extends Controller
         ];
         abort_unless(isset($allowed[$to]) && in_array($vacancy->status, $allowed[$to], true), 422);
 
-        if ($to === 'publish' && $vacancy->closes_on !== null && $vacancy->closes_on->isBefore(today())) {
+        if ($to === 'publish' && $vacancy->closes_on !== null && $vacancy->closes_on->isBefore(LocalTime::today())) {
             return back()->with('error', 'The closing date has passed. Set a new one before publishing.');
         }
 

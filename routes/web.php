@@ -177,6 +177,8 @@ Route::middleware([
         ->name('leave-requests.deny');
     Route::post('/leave-requests/{leaveRequest}/cancel', [LeaveRequestController::class, 'cancel'])
         ->name('leave-requests.cancel');
+    Route::post('/leave-requests/{leaveRequest}/revoke', [LeaveRequestController::class, 'revoke'])
+        ->middleware('throttle:20,1')->name('leave-requests.revoke');
 
     Route::resource('positions', PositionController::class)->except(['show']);
     Route::resource('leave-types', LeaveTypeController::class)->except(['show']);
