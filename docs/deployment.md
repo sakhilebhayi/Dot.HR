@@ -65,7 +65,8 @@ run again, or restore:
 The account has **one shared crontab** for every Dot app, written under a lock with a read-back. Dot.HR uses the
 **runner mode**: the deploy writes this app's lines to `~/.dot-cron.d/hr.cron` and InfoDot's bounded runner starts them (at
 most four at a time). The lines are `schedule:run` (every minute) and a cron-driven `queue:work --stop-when-empty --tries=3
---timeout=60 --max-time=50` every two minutes.
+--timeout=60 --max-time=50`. In runner mode InfoDot's runner decides how often each line starts (the crontab timing is not
+used), so the worker's cadence is the runner's; `/ready` fails when queued work waits more than 30 minutes.
 
 **Essential-only order (owner, 2026-11-27).** While `DOT_CRON_ESSENTIAL_ONLY` is true, `schedule:run` runs only the jobs in
 `config/dot_cron.php`: the queue worker and heartbeat (`always`) and the two reminder commands that send notices

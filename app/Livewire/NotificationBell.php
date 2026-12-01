@@ -58,7 +58,8 @@ class NotificationBell extends Component
 
         $host = parse_url($url, PHP_URL_HOST);
 
-        return $host === null ? (str_starts_with($url, '/') && ! str_starts_with($url, '//') ? $url : null)
+        // EA-9 (NEW-7): a path must start with exactly one slash; "//host" and "/\\host" are other sites to a browser.
+        return $host === null ? (preg_match('#^/(?![/\\\\])#', $url) === 1 && ! str_contains($url, '\\') ? $url : null)
             : ($host === parse_url((string) config('app.url'), PHP_URL_HOST) || $host === request()->getHost() ? $url : null);
     }
 

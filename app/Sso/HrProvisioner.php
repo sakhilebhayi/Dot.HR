@@ -64,7 +64,11 @@ class HrProvisioner implements UserProvisioner
         // member of each company team they hold here; one they have left is removed now, and roles follow InfoDot's. An
         // unclear answer changes nothing. The personal workspace exists from the first sign-in (made at creation).
         if ($user instanceof User) {
-            $this->followInfoDotEmail($user, $claims);
+            try {
+                $this->followInfoDotEmail($user, $claims);
+            } catch (Throwable $e) {
+                report($e); // EA-9 (NEW-6): a clash copying the address never fails the sign-in itself
+            }
 
             try {
                 app(RecheckCompanyMembership::class)($user);

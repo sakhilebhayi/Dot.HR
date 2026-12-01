@@ -6,6 +6,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Services\Hr\Audit;
 use App\Services\InfoDot\CompanyMembership;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Laravel\Jetstream\Events\TeamMemberRemoved;
@@ -27,9 +28,17 @@ class RecheckCompanyMembership
 
     public function __construct(private CompanyMembership $membership) {}
 
+    /** EA-9 (NEW-3): a "not a member" answer changes memberships only when a second one, at least this long after the first, confirms it. */
+    private const CONFIRM_AFTER_SECONDS = 60;
+
     /**
+     * EA-9: returns every company the person must not act in now: those they were removed from, and those InfoDot has
+     * said once (not yet confirmed) they no longer belong to, or (as the local owner) that could not be handed to a
+     * confirmed successor. Only a confirmed answer changes data; a blocked company is simply closed to them until InfoDot
+     * says they are a member again.
+     *
      * @param  Team|null  $only  check this team only (the current company, per request); every linked team when null
-     * @return list<int> ids of the teams the person was removed from
+     * @return list<int> ids of the teams the person was removed from or is kept out of
      */
     public function __invoke(User $user, ?Team $only = null): array
     {
@@ -49,11 +58,31 @@ class RecheckCompanyMembership
 
             $answer = $this->membership->of((string) $team->infodot_team_uuid, $person);
 
+            $pendingKey = 'infodot:not-member:'.$team->infodot_team_uuid.':'.$person;
+
             if ($answer['state'] === CompanyMembership::NOT_MEMBER) {
-                if ($team->user_id === $user->id ? $this->passOwnership($team, $user) : $this->remove($team, $user)) {
-                    $removed[] = $team->id;
+                $first = Cache::get($pendingKey);
+                if (! is_int($first)) {
+                    Cache::put($pendingKey, now()->getTimestamp(), 86400);
                 }
-            } elseif ($answer['state'] === CompanyMembership::MEMBER && $team->user_id !== $user->id) {
+
+                if (is_int($first) && now()->getTimestamp() - $first >= self::CONFIRM_AFTER_SECONDS) {
+                    // Confirmed: membership changes. An owner with no confirmed successor keeps the row but stays shut out.
+                    if ($team->user_id === $user->id ? $this->passOwnership($team, $user) : $this->remove($team, $user)) {
+                        Cache::forget($pendingKey);
+                    }
+                }
+
+                $removed[] = $team->id; // closed to them now, confirmed or not (NEW-2a, NEW-3)
+
+                continue;
+            }
+
+            if ($answer['state'] === CompanyMembership::MEMBER) {
+                Cache::forget($pendingKey); // a passing suspension is forgotten
+            }
+
+            if ($answer['state'] === CompanyMembership::MEMBER && $team->user_id !== $user->id) {
                 $role = SyncTeamsFromInfoDot::localRole((string) $answer['role']);
                 $current = DB::table('team_user')->where('team_id', $team->id)->where('user_id', $user->id)->value('role');
 

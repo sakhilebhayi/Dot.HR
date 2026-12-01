@@ -32,7 +32,7 @@ name: Deploy to Production
 #      caches, back up.
 #   4. Cron lines, through the account's shared crontab block (see the step).
 #      Today (EA-8): `schedule:run` every minute and a cron-driven `queue:work --stop-when-empty --timeout=60`
-#      every two minutes, in runner mode (~/.dot-cron.d/hr.cron, started by InfoDot's bounded runner). The
+#      as often as InfoDot's runner starts it (its own cadence), in runner mode (~/.dot-cron.d/hr.cron, started by InfoDot's bounded runner). The
 #      owner's essential-only order (config/dot_cron.php) decides which scheduled jobs actually run.
 #      Lines carry the marker "# dot-hr"; every
 #      other line of the account's crontab is preserved.
@@ -218,7 +218,7 @@ jobs:
           DBC="$(envval DB_CONNECTION)"; DBC="${DBC:-sqlite}"
           MAILER="$(envval MAIL_MAILER)"; MAILER="${MAILER:-log}"
           SSO="$(envval DOTSSO_ENABLED)"
-          echo "== Preflight: database=$DBC mailer=$MAILER dotsso_enabled=${SSO:-unset} essential_only_cron=$(envval DOT_CRON_ESSENTIAL_ONLY)"
+          echo "== Preflight: database=$DBC mailer=$MAILER dotsso_enabled=${SSO:-unset} essential_only_cron=$(E="$(envval DOT_CRON_ESSENTIAL_ONLY)"; echo "${E:-true (default)}")"
           case "$MAILER" in log|array) echo "::warning::MAIL_MAILER is '$MAILER': team invitations and InfoDot account-claim codes are NOT delivered (audit E-01). Owner: copy InfoDot's MAIL_* settings." ;; esac
           case "$SSO" in true|1) ;; *) echo "::warning::DOTSSO_ENABLED is not true: local sign-in and password features are open (audit S-03)." ;; esac
 
