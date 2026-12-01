@@ -25,11 +25,13 @@ class Position extends Model
         'description',
     ];
 
+    /** @return BelongsTo<Team, $this> */
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
     }
 
+    /** @return HasMany<Employee, $this> */
     public function employees(): HasMany
     {
         return $this->hasMany(Employee::class);

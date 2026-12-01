@@ -43,7 +43,7 @@ class RecheckCompanyMembership
         $removed = [];
 
         foreach ($teams as $team) {
-            if (! $team instanceof Team || $team->personal_team || blank($team->infodot_team_uuid) || ! $user->belongsToTeam($team)) {
+            if ($team->personal_team || blank($team->infodot_team_uuid) || ! $user->belongsToTeam($team)) {
                 continue;
             }
 

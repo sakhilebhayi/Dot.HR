@@ -17,7 +17,7 @@ Purpose: this is Dot.HR's own knowledge home — owned and maintained by the Dot
 
 ## 1. What Dot.HR Is
 
-Dot.HR is the Dot Ecosystem's workforce management platform: employment records, roles, and leave, built on Laravel 12 + Jetstream Teams like the rest of the ecosystem's team-scoped platforms. It owns the people domain — the ecosystem's most person-sensitive data, since nearly every field is PII and the data subjects are also the employees themselves, subject to a power asymmetry that no consent checkbox resolves.
+Dot.HR is the Dot Ecosystem's workforce management platform: employment records, roles, and leave, built on Laravel 13 + Jetstream Teams like the rest of the ecosystem's team-scoped platforms. It owns the people domain — the ecosystem's most person-sensitive data, since nearly every field is PII and the data subjects are also the employees themselves, subject to a power asymmetry that no consent checkbox resolves.
 
 **Status: MVP, tested, not independently reviewed.** The code runs and is covered by the PHPUnit suite (policies and role visibility, the leave rules, the audit trail, retention, the data migration); the suite and migrations were also run against PostgreSQL. It has had no independent security or legal review, and nothing here is a claim of POPIA or GDPR compliance. What is stored and how it is protected is listed in the README under "Personal data".
 
@@ -53,7 +53,7 @@ These remain intent, named for consistency with Dot.Brain's ingestion contract �
 
 ## 5. Architecture (Current)
 
-- **Core service (built)**: Laravel 12 + Jetstream Teams + Fortify + Sanctum, team-scoped throughout. `Position`, `Employee`, `LeaveRequest` are the system of record for the MVP people domain.
+- **Core service (built)**: Laravel 13 + Jetstream Teams + Fortify + Sanctum, team-scoped throughout. `Position`, `Employee`, `LeaveRequest` are the system of record for the MVP people domain.
 - **Aggregation layer (not built)**: still the only intended path by which anything would leave the platform toward the shared knowledge graph. No code exists for this yet — the MVP has no outbound integration at all.
 - **Boundary with money movement**: HR owns the roster and moves no money. Payroll execution is explicitly out of scope here, and no payment integration exists in this codebase.
 - **Boundary with Dot.Tasks/Dot.Projects**: HR owns role/skill definitions; task assignment (who does what today) belongs to Tasks. No integration exists yet.

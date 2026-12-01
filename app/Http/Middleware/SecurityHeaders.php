@@ -79,8 +79,10 @@ class SecurityHeaders
             ."font-src 'self' data:; "
             // The landing page's photograph is served by Unsplash (as on InfoDot).
             ."img-src 'self' data: blob: https://images.unsplash.com; "
-            ."connect-src 'self' wss: https:".(app()->isLocal() ? ' ws: http:' : '').'; '
+            // EA-8 (S-05): data may only go back to this site and the Dot ecosystem's own hosts, so injected script
+            // (should any ever run) cannot post what it reads to a third party.
+            ."connect-src 'self' https://infodot.co.za https://*.infodot.co.za https://*.infodot.app".(app()->isLocal() ? ' ws: http:' : '').'; '
             ."frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; "
-            ."form-action 'self' https:; report-uri /csp-report; report-to csp";
+            ."form-action 'self' https://infodot.co.za https://*.infodot.co.za https://*.infodot.app; report-uri /csp-report; report-to csp";
     }
 }

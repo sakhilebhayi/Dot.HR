@@ -25,14 +25,21 @@ non-200. A 503 with only `scheduler.ok = false` means the cron line is missing â
 
 ## 2. Scheduled jobs (all run from the single `schedule:run` cron line)
 
-| Command | When | What it does |
-|---|---|---|
-| `hr:heartbeat` | every 5 minutes | proves the scheduler runs (read by `/ready`) |
-| `hr:purge-expired` | daily | removes soft-deleted employees and leave after `HR_RETENTION_DAYS` |
-| `hr:retention` | 03:20 | removes ended applications, old time records, old read notifications |
-| `hr:publish-metrics` | 02:10 UTC | daily aggregates to Dot.Analytics (only when configured) |
-| `hr:certification-reminders` | 06:30 | one warning per certificate lapsing within 30 days |
-| `hr:engagement-reminders` | 06:35 | one warning per contractor engagement ending within 30 days |
+**While the owner's essential-only order stands (2026-11-27, `DOT_CRON_ESSENTIAL_ONLY`), only the rows marked "runs" run.**
+The others are scheduled but skipped; `/ready` reports `checks.retention.paused` and `php artisan dot:cron-status` lists both.
+
+| Command | When | Under the order | What it does |
+|---|---|---|---|
+| `hr:heartbeat` | every 5 minutes | runs | proves the scheduler runs (read by `/ready`) |
+| `hr:certification-reminders` | 06:30 | runs | one warning per certificate lapsing within 30 days |
+| `hr:engagement-reminders` | 06:35 | runs | one warning per contractor engagement ending within 30 days |
+| `hr:purge-expired` | daily | paused | removes expired employee records with their leave and stored files (see the end of this file) |
+| `hr:retention` | 03:20 | paused | ended applications, old time records, read notifications, closed cases; clears old audit IPs |
+| `hr:sweep-files` | 03:40 | paused | stored files no record refers to |
+| `hr:publish-metrics` | 02:10 UTC | paused | daily aggregates to Dot.Analytics (only when configured) |
+
+The queue worker (`queue:work --stop-when-empty`, every two minutes) is not a scheduled job and always runs; `/ready`
+fails when queued work waits more than 30 minutes (`checks.queue`).
 
 ## 3. Retention (POPIA s14)
 
@@ -44,6 +51,8 @@ Starting defaults, not legal advice â€” set each to what the business's obligati
 | `HR_CANDIDATE_RETENTION_DAYS` | 365 | applications that ended without a hire, with notes, history, interviews, offers |
 | `HR_TIME_RECORD_RETENTION_DAYS` | 1095 | attendance, timesheets, shifts (BCEA s31 asks for three years) |
 | `HR_NOTIFICATION_RETENTION_DAYS` | 180 | in-app notifications already read |
+| `HR_CASE_RETENTION_DAYS` | 1825 | closed cases with their timelines, finished plans, exit interviews, feedback rounds |
+| `HR_AUDIT_IP_DAYS` | 365 | the IP address on audit entries (the entries are kept) |
 
 Both commands accept `--dry-run`. Each run writes one audit entry with counts only. The audit
 log itself is never purged. `hr:retention` refuses to run with any period under 30 days.
@@ -59,8 +68,10 @@ log itself is never purged. `hr:retention` refuses to run with any period under 
 
 ## 5. Restore drill
 
-Backups of the Dot.HR database are taken by the fleet backup tool (InfoDot `tools/`, nightly,
-pulled off-host). A backup is only proven by restoring it. Once a quarter:
+Backups of the Dot.HR database are taken by InfoDot's `backups.yml` (key `hr`, nightly at 02:40, and before every deploy;
+SQLite, encrypted, verified with `mode=verify`). They hold the database and `.env`, not uploaded files, and they stay on the
+same host until an off-host copy is set up (owner item). Every deploy also leaves a `VACUUM INTO` restore point
+(`~/dot-hr-db-deploy-<time>.sqlite`). A backup is only proven by restoring it. Once a quarter:
 
 1. Restore the latest Dot.HR dump into a scratch database in cPanel (never over production).
 2. On the host, add a `restore` connection pointing at the scratch database (a temporary entry

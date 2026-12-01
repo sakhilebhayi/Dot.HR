@@ -33,7 +33,7 @@ final class ForwardNoticesToNotify
         }
 
         try {
-            $this->forward($event->notification, $event->notifiable, (string) ($event->notification->id ?? ''));
+            $this->forward($event->notification, $event->notifiable, (string) $event->notification->id);
         } catch (Throwable) {
             // An email that cannot be prepared must never affect the notice itself.
         }

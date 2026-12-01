@@ -69,6 +69,18 @@ Route::get('/', fn () => view('welcome'));
 // natively (registered at /terms-of-service and /privacy-policy, reading resources/markdown/
 // terms.md and policy.md). There's no Jetstream equivalent for a Cookie Policy, so this one is
 // wired by hand, following the exact same Markdown-source convention.
+// EA-8 (O-08): vulnerability disclosure (RFC 9116), pointing to the ecosystem's shared policy.
+Route::get('/.well-known/security.txt', function () {
+    return response(implode("\n", [
+        '# Dot.HR vulnerability disclosure (RFC 9116)',
+        'Contact: mailto:privacy@infodot.co.za',
+        'Policy: https://infodot.co.za/security',
+        'Expires: '.now()->addYear()->startOfMonth()->toIso8601ZuluString(),
+        'Preferred-Languages: en',
+        'Canonical: '.rtrim((string) config('app.url'), '/').'/.well-known/security.txt',
+    ])."\n", 200, ['Content-Type' => 'text/plain; charset=utf-8', 'Cache-Control' => 'public, max-age=86400']);
+})->name('security.txt');
+
 Route::get('/cookies', function () {
     return view('cookies', [
         'cookies' => Str::markdown(file_get_contents(Jetstream::localizedMarkdownPath('cookies.md'))),

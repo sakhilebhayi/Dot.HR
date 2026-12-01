@@ -1,0 +1,19 @@
+# EA-8 (O-04): weekly update pull requests for PHP, JavaScript and the workflow actions. Security updates also need
+# "Dependabot alerts" and "Dependabot security updates" switched on in the repository settings (owner).
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

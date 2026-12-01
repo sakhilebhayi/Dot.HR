@@ -34,16 +34,19 @@ class HrGrant extends Model
 
     protected $fillable = ['team_id', 'user_id', 'capability', 'granted_by'];
 
+    /** @return BelongsTo<Team, $this> */
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function grantor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'granted_by');

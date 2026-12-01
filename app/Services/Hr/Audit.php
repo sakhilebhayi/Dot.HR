@@ -26,12 +26,12 @@ final class Audit
     private static ?string $requestIp = null;
 
     /**
-     * @param  list<string>  $fields  names of the fields involved
+     * @param  array<int, string>  $fields  names of the fields involved (keys need not be sequential: changedFields() keeps array_diff's keys)
      * @param  array<string, mixed>  $changes  non-sensitive detail, e.g. ['status' => ['from' => 'pending', 'to' => 'approved']]
      */
     public static function record(string $action, ?Model $subject = null, array $fields = [], array $changes = [], ?int $teamId = null): HrAuditLog
     {
-        $teamId ??= $subject?->team_id;
+        $teamId ??= $subject?->getAttribute('team_id');
 
         return HrAuditLog::withoutTeamScope(fn () => HrAuditLog::create([
             'team_id' => $teamId,
@@ -48,9 +48,9 @@ final class Audit
 
     /**
      * Logs a model's update: changed field names, plus before/after for the allowed ones.
-     * Returns the changed field names (empty when nothing worth logging changed).
+     * Returns the changed field names (empty when nothing worth logging changed), keyed as array_diff leaves them.
      *
-     * @return list<string>
+     * @return array<int, string>
      */
     public static function changedFields(Model $model): array
     {
@@ -61,7 +61,7 @@ final class Audit
     }
 
     /**
-     * @param  list<string>  $fields
+     * @param  array<int, string>  $fields
      * @param  list<string>  $allowed
      * @return array<string, array{from: mixed, to: mixed}>
      */

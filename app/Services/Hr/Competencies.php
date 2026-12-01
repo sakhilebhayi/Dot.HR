@@ -105,7 +105,7 @@ final class Competencies
                     'self' => $a?->self_level,
                     'agreed' => $a?->agreed_level,
                     'assessment' => $a,
-                    'toGrow' => $want !== null && ($a?->agreed_level ?? 0) < $want,
+                    'toGrow' => $want !== null && ($a->agreed_level ?? 0) < $want,
                 ];
             })->values()->all();
     }

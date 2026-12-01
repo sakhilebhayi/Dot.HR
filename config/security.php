@@ -7,6 +7,6 @@ return [
     'csp_report_only' => (bool) env('SECURITY_CSP_REPORT_ONLY', false),
 
     // Strict-Transport-Security max-age in seconds, sent on HTTPS responses only; 0 leaves it
-    // off. 180 days, as on InfoDot. Subdomains are not included: siblings set their own.
-    'hsts_seconds' => (int) env('SECURITY_HSTS_SECONDS', 15552000),
+    // off. EA-8 (S-05): one year, the preload-list minimum. Subdomains are not included: siblings set their own.
+    'hsts_seconds' => (int) env('SECURITY_HSTS_SECONDS', 31536000),
 ];

@@ -369,10 +369,15 @@ class DotUiHeaderTest extends TestCase
             $this->assertFileExists(public_path($src));
         }
 
-        // The policy names one outside origin only: the landing photograph's host. The font hosts are gone (R-52).
+        // The policy names one outside origin only for content: the landing photograph's host. The font hosts are gone
+        // (R-52). EA-8: connect-src and form-action name the Dot ecosystem's own hosts instead of any https: origin.
         $policy = (string) $response->headers->get('Content-Security-Policy');
         preg_match_all('#https?://[^\s;]+#', $policy, $origins);
-        $this->assertEqualsCanonicalizing(['https://images.unsplash.com'], array_values(array_unique($origins[0])));
+        $this->assertEqualsCanonicalizing(
+            ['https://images.unsplash.com', 'https://infodot.co.za', 'https://*.infodot.co.za', 'https://*.infodot.app'],
+            array_values(array_unique($origins[0])),
+        );
+        $this->assertStringNotContainsString(' https:;', $policy, 'no directive allows every https origin');
     }
 
     public function test_the_shared_markup_has_no_inline_style_or_script(): void

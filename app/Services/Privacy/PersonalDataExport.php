@@ -140,7 +140,7 @@ final class PersonalDataExport
             ])->all(),
             // Competencies: where the person placed themselves and what was agreed, with the words.
             'competencies' => CompetencyAssessment::query()->where('employee_id', $id)->with('competency')->get()->map(fn (CompetencyAssessment $a) => [
-                'competency' => $a->competency?->name, 'you_placed_yourself' => Competency::levelName($a->self_level), 'your_evidence' => $a->self_evidence,
+                'competency' => $a->competency->name, 'you_placed_yourself' => Competency::levelName($a->self_level), 'your_evidence' => $a->self_evidence,
                 'agreed' => Competency::levelName($a->agreed_level), 'agreed_note' => $a->agreed_note, 'agreed_at' => $this->d($a->agreed_at),
             ])->all(),
             // 360 feedback about the person: shared rounds only, words without names, as they read them.

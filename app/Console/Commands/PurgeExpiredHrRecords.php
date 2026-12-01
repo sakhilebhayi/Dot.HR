@@ -64,7 +64,11 @@ class PurgeExpiredHrRecords extends Command
         return self::SUCCESS;
     }
 
-    /** Employees past retention: removed before the cutoff, or terminated with employment ended before it; never one still held by a case. */
+    /**
+     * Employees past retention: removed before the cutoff, or terminated with employment ended before it; never one still held by a case.
+     *
+     * @return Builder<Employee>
+     */
     private function expired($cutoff): Builder
     {
         $caseCutoff = now()->subDays(max(30, (int) config('hr.case_retention_days')));
