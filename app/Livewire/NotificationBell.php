@@ -4,7 +4,6 @@ namespace App\Livewire;
 
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
-use Livewire\Attributes\On;
 use Livewire\Component;
 
 class NotificationBell extends Component
@@ -29,13 +28,41 @@ class NotificationBell extends Component
         $this->loaded = true;
     }
 
+    /**
+     * EA-5 (E-02): opening a notice marks it read and goes to what it is about. Only a link inside Dot.HR is followed
+     * (every notice stores one; anything else stays on the page).
+     */
+    public function open(string $notificationId)
+    {
+        $notification = auth()->user()->notifications()->where('id', $notificationId)->first();
+        $notification?->markAsRead();
+        unset($this->notifications, $this->unreadCount);
+
+        $url = self::safeUrl($notification?->data['url'] ?? null);
+
+        return $url !== null ? $this->redirect($url) : null;
+    }
+
     public function markAsRead(string $notificationId): void
     {
         auth()->user()->notifications()->where('id', $notificationId)->first()?->markAsRead();
         unset($this->notifications, $this->unreadCount);
     }
 
-    #[On('notifications-refresh')]
+    /** A same-site URL, or null. */
+    public static function safeUrl(mixed $url): ?string
+    {
+        if (! is_string($url) || $url === '') {
+            return null;
+        }
+
+        $host = parse_url($url, PHP_URL_HOST);
+
+        return $host === null ? (str_starts_with($url, '/') && ! str_starts_with($url, '//') ? $url : null)
+            : ($host === parse_url((string) config('app.url'), PHP_URL_HOST) || $host === request()->getHost() ? $url : null);
+    }
+
+    // EA-5 (F-14): no event listener here: a future "refresh" event must never mark everything read.
     public function markAllAsRead(): void
     {
         auth()->user()->unreadNotifications->markAsRead();

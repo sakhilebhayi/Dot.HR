@@ -4,6 +4,7 @@ namespace App\Actions\Hr;
 
 use App\Models\LeaveRequest;
 use App\Models\User;
+use App\Notifications\LifecycleNotification;
 use App\Services\Hr\LeaveBalance;
 use App\Services\Hr\LeaveCalendar;
 use App\Services\Notify\NotifyClient;
@@ -54,6 +55,20 @@ class DecideLeaveRequest
         // Only reached for a decision that was really made: a refused one threw above. The email to the
         // employee goes via Dot.Notify, queued after commit, and can never fail or slow the decision.
         app(NotifyClient::class)->leaveDecided($decided, $actor);
+
+        // EA-5 (E-03): and a notice under the bell, so the person sees the outcome in Dot.HR even when their business has
+        // no email set up. No teamId: the email above is the only email, so it is never sent twice.
+        $person = LeaveRequest::withoutTeamScope(fn () => $decided->employee?->user);
+        if ($person !== null && $person->id !== $actor->id) {
+            $dates = $decided->start_date->equalTo($decided->end_date)
+                ? $decided->start_date->format('j M')
+                : $decided->start_date->format('j M').'–'.$decided->end_date->format('j M');
+            $person->notify(new LifecycleNotification(
+                $decision === LeaveRequest::STATUS_APPROVED ? 'Your leave was approved' : 'Your leave was not approved',
+                $decided->typeLabel().', '.$dates.'.',
+                route('leave-requests.show', $decided),
+            ));
+        }
 
         return $decided;
     }

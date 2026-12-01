@@ -11,7 +11,7 @@
                 <p class="dh-panel__empty" role="status">Loading</p>
             @else
                 @forelse ($this->notifications as $notification)
-                    <button type="button" class="dh-panel__item" @if (! $notification->read_at) data-unread @endif wire:click="markAsRead('{{ $notification->id }}')" wire:key="n-{{ $notification->id }}">
+                    <button type="button" class="dh-panel__item" @if (! $notification->read_at) data-unread @endif wire:click="open('{{ $notification->id }}')" wire:key="n-{{ $notification->id }}">
                         <span class="dh-panel__item-title">{{ $notification->data['title'] ?? 'Notification' }}</span>
                         <span class="dh-panel__item-text">{{ $notification->data['message'] ?? '' }}</span>
                     </button>
@@ -20,5 +20,6 @@
                 @endforelse
             @endif
         </div>
+        <div class="dh-panel__head"><a href="{{ route('notifications.index') }}" class="dh-mark">See all notifications</a></div>
     </x-dot.bell>
 </div>

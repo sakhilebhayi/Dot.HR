@@ -39,6 +39,11 @@ class RemindEndingEngagements extends Command
                             continue;
                         }
 
+                        // EA-5 (E-09): claimed before anything is sent, so no reminder goes out twice.
+                        if ($engagement->newQuery()->whereKey($engagement->getKey())->whereNull('reminded_at')->update(['reminded_at' => now()]) !== 1) {
+                            continue;
+                        }
+
                         $admins = $team->administrators();
                         Notification::send($admins, new LifecycleNotification(
                             'A contractor engagement ends soon',
@@ -47,7 +52,6 @@ class RemindEndingEngagements extends Command
                             teamId: $team->id,
                         ));
 
-                        $engagement->forceFill(['reminded_at' => now()])->save();
                         $sent++;
                     }
                 });
