@@ -50,5 +50,6 @@
             </p>
         @endforelse
     </div>
+    <div style="margin-top:12px;">{{ $cases->links() }}</div>
 </div>
 </x-app-layout>

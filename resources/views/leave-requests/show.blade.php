@@ -56,6 +56,18 @@
         @endif
     @endif
 
+    @can('revoke', $leaveRequest)
+    {{-- EA-7 (F-06): approved leave can be taken back, with a reason the person sees. --}}
+    <form method="POST" action="{{ route('leave-requests.revoke', $leaveRequest) }}" class="dot-card dot-card--pad" style="margin-top:1.25rem;display:grid;gap:8px;max-width:560px;">
+        @csrf
+        <label for="revoke-reason">Take back this approved leave</label>
+        <textarea id="revoke-reason" name="reason" class="dot-input" rows="2" maxlength="500" required aria-describedby="revoke-help">{{ old('reason') }}</textarea>
+        <p id="revoke-help" class="dot-note" style="margin:0;">They see this reason under their bell, and the days go back to their balance.</p>
+        @error('reason')<p class="rg-field-error" role="alert">{{ $message }}</p>@enderror
+        <div><button type="submit" class="dot-btn dot-btn-danger">Take back leave</button></div>
+    </form>
+    @endcan
+
     @if ($canDelete)
     <form method="POST" action="{{ route('leave-requests.destroy', $leaveRequest) }}" style="margin-top:1.5rem;" data-confirm="Remove this leave record? It is kept for {{ config('hr.retention_days') }} days, then deleted for good.">
         @csrf

@@ -36,7 +36,7 @@ class CaseController extends Controller
             ->when($type, fn ($q) => $q->where('type', $type))
             ->with(['employee', 'handler'])
             ->orderByRaw("CASE status WHEN 'open' THEN 0 WHEN 'appealed' THEN 1 WHEN 'hearing' THEN 2 WHEN 'investigating' THEN 3 ELSE 4 END")
-            ->latest()->get();
+            ->latest()->paginate(30)->withQueryString(); // EA-7 (P-02): closed cases grow for years
 
         return view('cases.index', [
             'cases' => $cases,

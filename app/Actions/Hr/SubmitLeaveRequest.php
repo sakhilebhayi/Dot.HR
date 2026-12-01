@@ -41,6 +41,11 @@ class SubmitLeaveRequest
             throw ValidationException::withMessages(['half_day' => 'A half day can only be requested for a single day.']);
         }
 
+        // EA-7 (F-13): one request covers at most a year (a mistyped year would otherwise count thousands of days).
+        if ($end->lessThan($start) || $start->diffInDays($end) > 366) {
+            throw ValidationException::withMessages(['end_date' => 'One request can cover at most a year. Check the dates.']);
+        }
+
         if ($this->calendar->workingDays($start, $end, $half) <= 0.0) {
             throw ValidationException::withMessages(['end_date' => 'That range has no working days in it (weekends and public holidays do not count).']);
         }

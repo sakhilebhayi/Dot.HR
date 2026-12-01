@@ -19,6 +19,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -39,6 +40,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // EA-6/7: every paged list uses The Register's pager (accessible in both themes).
+        Paginator::defaultView('pagination.register');
+        Paginator::defaultSimpleView('pagination.register');
+
         EssentialCron::listen();
 
         LeaveRequest::observe(LeaveRequestObserver::class);

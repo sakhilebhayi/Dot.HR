@@ -14,6 +14,7 @@ use App\Models\Offer;
 use App\Models\Vacancy;
 use App\Services\Hr\LeaveBalance;
 use App\Support\Hr\HrAccess;
+use App\Support\Hr\LocalTime;
 use Illuminate\Http\Request;
 
 /**
@@ -94,7 +95,7 @@ class DashboardController extends Controller
             $data['myPendingCount'] = LeaveRequest::where('employee_id', $mine->id)->where('status', 'pending')->count();
             $data['myLeave'] = LeaveRequest::where('employee_id', $mine->id)
                 ->whereIn('status', ['pending', 'approved'])
-                ->whereDate('end_date', '>=', now()->toDateString())
+                ->whereDate('end_date', '>=', LocalTime::today()->toDateString())
                 ->with('leaveType')
                 ->orderBy('start_date')
                 ->take(5)

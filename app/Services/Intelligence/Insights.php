@@ -121,7 +121,7 @@ final class Insights
 
         foreach ($requests as $request) {
             foreach (array_keys($months) as $label) {
-                $monthStart = Carbon::createFromFormat('M Y', $label)->startOfMonth();
+                $monthStart = Carbon::createFromFormat('!M Y', $label)->startOfMonth();
                 $daysIn = $this->calendar->workingDaysWithin($request->start_date, $request->end_date, $monthStart, $monthStart->copy()->endOfMonth(), $request->half_day);
                 $months[$label] += $daysIn;
                 if ($daysIn > 0) {

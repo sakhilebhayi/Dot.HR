@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Employee;
 use App\Models\LeaveRequest;
+use App\Models\Team;
 use App\Models\User;
 use App\Support\Hr\HrAccess;
 use Illuminate\Auth\Access\Response;
@@ -82,6 +83,15 @@ class LeaveRequestPolicy
         }
 
         return Response::allow();
+    }
+
+    /**
+     * EA-7 (F-06): an HR administrator takes back leave that was already approved (plans change, or it was approved in
+     * error). The same rule as deciding it: never your own (separation of duties; a one-administrator business is an owner decision, EA-7 F-06).
+     */
+    public function revoke(User $user, LeaveRequest $leaveRequest): bool
+    {
+        return $leaveRequest->status === LeaveRequest::STATUS_APPROVED && $this->decide($user, $leaveRequest)->allowed();
     }
 
     /** The employee withdraws their own request while it is still pending. */

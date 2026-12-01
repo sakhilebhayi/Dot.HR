@@ -376,3 +376,4 @@ html.dark .dot-btn-danger-solid { color: var(--rg-ground); }
 html.dark .dot-note a:not([class]) { color: var(--rg-accent); }
 .rg-prose ul { list-style: disc; }
 .rg-prose ol { list-style: decimal; }
+.rg-pager { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

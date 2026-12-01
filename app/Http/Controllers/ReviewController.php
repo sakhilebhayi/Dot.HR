@@ -34,7 +34,7 @@ class ReviewController extends Controller
                 ? ReviewCycle::query()->withCount([
                     'reviews',
                     'reviews as done_count' => fn ($q) => $q->where('status', 'acknowledged'),
-                ])->latest()->get()
+                ])->latest()->paginate(20) // EA-7 (P-02)
                 : collect(),
             'mine' => Review::query()->where('reviewer_id', $request->user()->id)->whereIn('status', ['self', 'reviewer', 'shared'])
                 ->with(['employee', 'cycle'])->orderByRaw("case status when 'reviewer' then 0 when 'self' then 1 else 2 end")->get(),

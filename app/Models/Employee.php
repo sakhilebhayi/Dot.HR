@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\SensitiveText;
 use App\Models\Concerns\HasTeamScope;
 use App\Support\Hr\EmailIndex;
+use App\Support\Hr\LocalTime;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -175,8 +176,8 @@ class Employee extends Model
                 ->selectRaw('1')
                 ->whereColumn('leave_requests.employee_id', 'employees.id')
                 ->where('status', 'approved')
-                ->whereDate('start_date', '<=', now()->toDateString())
-                ->whereDate('end_date', '>=', now()->toDateString())
+                ->whereDate('start_date', '<=', LocalTime::today()->toDateString())
+                ->whereDate('end_date', '>=', LocalTime::today()->toDateString())
                 ->limit(1),
         ]);
     }

@@ -78,11 +78,14 @@ return [
     | ISO-8601 weekday numbers (1 = Monday ... 7 = Sunday) that never count as
     | leave days, e.g. HR_WEEKEND_DAYS=5,6 for a Friday-Saturday weekend.
     | `public_holidays` is a list of Y-m-d dates that do not count either
-    | (HR_PUBLIC_HOLIDAYS=2026-12-25,2026-12-26). Nothing is bundled: a holiday
-    | calendar is a decision for the deploying company.
+    | (HR_PUBLIC_HOLIDAYS=2026-12-25,2026-12-26), for once-off holidays.
+    | EA-7 (F-09): `holiday_calendar` ZA (the default) also excludes South Africa's
+    | national public holidays, computed for every year (App\Support\Hr\SouthAfricanHolidays);
+    | HR_HOLIDAY_CALENDAR=none switches that off. Past requests are re-counted too.
     */
     'weekend_days' => $days(env('HR_WEEKEND_DAYS', '6,7')),
     'public_holidays' => $dates(env('HR_PUBLIC_HOLIDAYS', '')),
+    'holiday_calendar' => env('HR_HOLIDAY_CALENDAR', 'ZA'),
 
     /*
     |--------------------------------------------------------------------------

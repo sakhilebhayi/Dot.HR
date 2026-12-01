@@ -11,6 +11,7 @@ use App\Models\Team;
 use App\Models\TrainingRecord;
 use App\Models\User;
 use App\Notifications\LifecycleNotification;
+use App\Support\Hr\LocalTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -168,7 +169,7 @@ final class ImprovementPlans
         $plan->forceFill(['ends_on' => $until->toDateString(), 'extensions' => $plan->extensions + 1])->save();
         Audit::record('plan.extended', $plan, ['ends_on'], ['ends_on' => ['from' => $from, 'to' => $until->toDateString()]], $plan->team_id);
 
-        $note = new ImprovementPlanCheckIn(['held_on' => now()->toDateString(), 'notes' => 'The plan was extended to '.$until->format('j F Y').'. '.trim($reason)]);
+        $note = new ImprovementPlanCheckIn(['held_on' => LocalTime::today()->toDateString(), 'notes' => 'The plan was extended to '.$until->format('j F Y').'. '.trim($reason)]);
         $note->forceFill(['team_id' => $plan->team_id, 'improvement_plan_id' => $plan->id, 'author_user_id' => $by->id])->save();
 
         $this->tellPerson($plan, 'Your improvement plan was extended', $plan->reference().' now runs to '.$until->format('j M Y').'.');

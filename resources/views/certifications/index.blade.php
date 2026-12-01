@@ -116,6 +116,7 @@
                         @endforelse
                     </tbody>
                 </table>
+                {{ $all->links() }}
             </div>
         </div>
     </section>

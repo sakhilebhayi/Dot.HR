@@ -2,6 +2,7 @@
 
 namespace App\Services\Hr;
 
+use App\Support\Hr\SouthAfricanHolidays;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
@@ -21,7 +22,8 @@ class LeaveCalendar
     /** @var array<string, int> */
     private array $holidays;
 
-    public function __construct(private array $weekendDays, array $publicHolidays)
+    /** @param  string  $nationalCalendar  'ZA' adds South Africa's national public holidays (EA-7 F-09); 'none' adds nothing */
+    public function __construct(private array $weekendDays, array $publicHolidays, private string $nationalCalendar = 'none')
     {
         $this->holidays = array_flip($publicHolidays);
     }
@@ -33,7 +35,7 @@ class LeaveCalendar
     {
         $config ??= config('hr');
 
-        return new self($config['weekend_days'] ?? [6, 7], $config['public_holidays'] ?? []);
+        return new self($config['weekend_days'] ?? [6, 7], $config['public_holidays'] ?? [], strtoupper((string) ($config['holiday_calendar'] ?? 'none')));
     }
 
     public function isWorkingDay(CarbonInterface|string $date): bool
@@ -41,7 +43,8 @@ class LeaveCalendar
         $day = CarbonImmutable::parse($date);
 
         return ! in_array($day->dayOfWeekIso, $this->weekendDays, true)
-            && ! isset($this->holidays[$day->toDateString()]);
+            && ! isset($this->holidays[$day->toDateString()])
+            && ! ($this->nationalCalendar === 'ZA' && isset(SouthAfricanHolidays::forYear($day->year)[$day->toDateString()]));
     }
 
     public function workingDays(CarbonInterface|string $start, CarbonInterface|string $end, ?string $halfDay = null): float

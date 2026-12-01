@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Hr\CancelLeaveRequest;
 use App\Actions\Hr\DecideLeaveRequest;
 use App\Actions\Hr\LeaveStateException;
+use App\Actions\Hr\RevokeLeaveRequest;
 use App\Actions\Hr\SubmitLeaveRequest;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
@@ -14,6 +15,7 @@ use App\Services\Hr\LeaveBalance;
 use App\Support\Hr\HrAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
@@ -164,6 +166,21 @@ class LeaveRequestController extends Controller
         return redirect()->route('leave-requests.index')->with('status', 'Leave request cancelled.');
     }
 
+    /** EA-7 (F-06): take back approved leave, with a reason the person sees; their balance is restored. */
+    public function revoke(Request $request, LeaveRequest $leaveRequest, RevokeLeaveRequest $revoke)
+    {
+        $this->authorize('revoke', $leaveRequest);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']], ['reason.required' => 'Say why, for the person whose leave it is.']);
+
+        try {
+            $revoke($request->user(), $leaveRequest, $data['reason']);
+        } catch (LeaveStateException $e) {
+            return redirect()->route('leave-requests.show', $leaveRequest)->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('leave-requests.show', $leaveRequest)->with('status', 'Approved leave taken back. Their balance is restored and they have been told.');
+    }
+
     public function destroy(Request $request, LeaveRequest $leaveRequest)
     {
         $this->authorize('delete', $leaveRequest);
@@ -179,11 +196,20 @@ class LeaveRequestController extends Controller
         $this->authorize('decide', $leaveRequest);
 
         try {
-            $decide($request->user(), $leaveRequest, $decision);
+            $decided = $decide($request->user(), $leaveRequest, $decision);
         } catch (LeaveStateException $e) {
             return redirect()->route('leave-requests.show', $leaveRequest)->with('error', $e->getMessage());
         }
 
-        return redirect()->route('leave-requests.show', $leaveRequest)->with('status', $message);
+        $redirect = redirect()->route('leave-requests.show', $leaveRequest)->with('status', $message);
+
+        // EA-7 (F-11): approving leave over rostered shifts says so, so the shifts get covered.
+        if ($decision === LeaveRequest::STATUS_APPROVED && ($clashes = $decide->rosterClashes($decided))->isNotEmpty()) {
+            $redirect->with('warning', 'They are rostered on '.$clashes->count().' '.Str::plural('shift', $clashes->count())
+                .' during this leave ('.$clashes->take(3)->map(fn ($s) => $s->starts_at->format('D j M'))->implode(', ').($clashes->count() > 3 ? ', …' : '')
+                .'). Re-roster them in the schedule.');
+        }
+
+        return $redirect;
     }
 }

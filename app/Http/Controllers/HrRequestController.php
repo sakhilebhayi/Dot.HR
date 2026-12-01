@@ -22,9 +22,11 @@ class HrRequestController extends Controller
         $this->admin($request);
 
         return view('requests.index', [
+            // EA-7 (P-02): paged; the headline count is the business's, not the page's.
             'requests' => HrRequest::query()->with('employee')
                 ->orderByRaw("CASE status WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END")
-                ->latest()->get(),
+                ->latest()->paginate(30),
+            'openCount' => HrRequest::query()->where('status', 'open')->count(),
         ]);
     }
 

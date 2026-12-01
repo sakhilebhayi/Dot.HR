@@ -8,6 +8,7 @@ use App\Models\FeedbackRound;
 use App\Models\Team;
 use App\Models\User;
 use App\Notifications\LifecycleNotification;
+use App\Support\Hr\LocalTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +35,7 @@ final class Feedback360
         if ($givers->contains(fn (User $u) => ! in_array($u->id, $members, true))) {
             throw ValidationException::withMessages(['givers' => 'Ask people in this business only.']);
         }
-        if ($dueOn->lt(today())) {
+        if ($dueOn->lt(LocalTime::today())) {
             throw ValidationException::withMessages(['due_on' => 'Choose a date that has not passed.']);
         }
 
