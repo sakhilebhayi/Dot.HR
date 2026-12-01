@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\SensitiveText;
 use App\Models\Concerns\HasTeamScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -47,6 +48,7 @@ class Offer extends Model
             'starts_on' => 'date',
             'sent_at' => 'datetime',
             'responded_at' => 'datetime',
+            'terms' => SensitiveText::class, // EA-3 (D-05): offer terms are personal and commercial; encrypted at rest
         ];
     }
 

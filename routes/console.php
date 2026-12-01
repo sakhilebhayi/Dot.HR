@@ -14,6 +14,9 @@ Schedule::command('hr:purge-expired')->daily()->withoutOverlapping();
 // Retention for ended applications, time records and read notifications (R-32 Phase 8).
 Schedule::command('hr:retention')->dailyAt('03:20')->withoutOverlapping();
 
+// EA-3 (D-04): stored files no record refers to any more (a cascade, a failed upload) are removed after a day.
+Schedule::command('hr:sweep-files')->dailyAt('03:40')->withoutOverlapping();
+
 // Publish each company's daily aggregate numbers to Dot.Analytics (nothing happens until ANALYTICS_INGEST_URL and
 // ANALYTICS_INGEST_SECRET are both set). Quiet hour, UTC, because the snapshot is dated by its UTC day.
 Schedule::command('hr:publish-metrics')->dailyAt('02:10')->timezone('UTC')->withoutOverlapping();

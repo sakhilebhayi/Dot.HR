@@ -124,7 +124,9 @@ class NotifyClient
 
             return $this->payload('leave.requested', $leaveRequest, $approver, [
                 'employee_name' => (string) ($employee?->fullName() ?? ''),
-                'leave_type' => $leaveRequest->typeLabel(),
+                // EA-3 (E-06): the kind of leave (sick, family responsibility) can be health or family information; approvers
+                // read it behind the sign-in at the link, not in an email.
+                'leave_type' => 'Leave',
                 'start_date' => $leaveRequest->start_date->toDateString(),
                 'end_date' => $leaveRequest->end_date->toDateString(),
                 'days' => $this->days($leaveRequest->workingDays()),

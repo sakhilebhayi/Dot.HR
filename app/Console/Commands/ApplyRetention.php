@@ -77,6 +77,9 @@ class ApplyRetention extends Command
                 DB::table('notifications')->whereNotNull('read_at')->where('created_at', '<=', $cut($days['notifications'])),
                 $dry,
             ),
+            // EA-3 (D-04): the audit trail is kept, but the IP address it noted is personal information with a shorter use;
+            // it is cleared after audit_ip_days (the entry itself, who did what and when, stays).
+            'audit_ip_addresses' => $this->clearAuditIps($cut(max(30, (int) config('hr.audit_ip_days', 365))), $dry),
         ]);
 
         if (! $dry && array_sum($counts) > 0) {
@@ -112,6 +115,23 @@ class ApplyRetention extends Command
         } while ($ids->count() === self::BATCH);
 
         return $removed;
+    }
+
+    private function clearAuditIps(Carbon $before, bool $dry): int
+    {
+        $query = DB::table('hr_audit_log')->whereNotNull('ip')->where('created_at', '<=', $before);
+
+        if ($dry) {
+            return (clone $query)->count();
+        }
+
+        $cleared = 0;
+        do {
+            $ids = (clone $query)->orderBy('id')->limit(self::BATCH)->pluck('id');
+            $cleared += DB::table('hr_audit_log')->whereIn('id', $ids)->update(['ip' => null]);
+        } while ($ids->count() === self::BATCH);
+
+        return $cleared;
     }
 
     private function sweepTable(\Illuminate\Database\Query\Builder $query, bool $dry): int

@@ -39,6 +39,13 @@
                 <div class="mt-10 sm:mt-0">
                     @livewire('profile.delete-user-form')
                 </div>
+            @else
+                {{-- EA-3 (D-04): people who sign in through InfoDot have no password here, so erasure is confirmed by email. --}}
+                <x-section-border />
+
+                <div class="mt-10 sm:mt-0">
+                    @include('profile.erase-account-form')
+                </div>
             @endif
         </div>
     </div>

@@ -172,7 +172,7 @@ class NotifyEventsTest extends TestCase
         $json = $this->sentJson();
         $this->assertCommonShape($json, 'leave.requested', $json['recipient']['email'], ['employee_name', 'leave_type', 'start_date', 'end_date', 'days', 'url']);
         $this->assertSame('Thandi Mokoena', $json['data']['employee_name']);
-        $this->assertSame($this->leaveType($f->team)->name, $json['data']['leave_type']);
+        $this->assertSame('Leave', $json['data']['leave_type'], 'EA-3 (E-06): the kind of leave stays behind the sign-in');
         $this->assertSame('2026-03-09', $json['data']['start_date']);
         $this->assertSame('2026-03-10', $json['data']['end_date']);
         $this->assertSame('2', $json['data']['days']);

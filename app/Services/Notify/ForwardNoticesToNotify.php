@@ -39,6 +39,20 @@ final class ForwardNoticesToNotify
         }
     }
 
+    /**
+     * EA-3 (E-06): an email sits in inboxes (and on lock screens) where others may read it, so a notice about a grievance or
+     * disciplinary case, an improvement plan or someone leaving travels with a neutral title; the details stay behind the
+     * sign-in at the link. Other notices keep their own title.
+     */
+    public static function emailTitle(string $title, ?string $url): string
+    {
+        $path = (string) parse_url((string) $url, PHP_URL_PATH);
+
+        return preg_match('#/(cases|plans|leaving)(/|$)|/my-work/(cases|plans|exit-interview|resignation|certificates)#', $path) === 1
+            ? 'You have an update in Dot.HR'
+            : $title;
+    }
+
     private function forward(object $notice, User $recipient, string $id): void
     {
         if ($id === '') {
@@ -75,7 +89,7 @@ final class ForwardNoticesToNotify
         if ($notice instanceof LifecycleNotification && $notice->teamId !== null && ($team = Team::query()->find($notice->teamId))) {
             $this->notify->notice('hr.update', $team, $recipient, [
                 'business_name' => (string) $team->name,
-                'title' => $notice->title,
+                'title' => self::emailTitle($notice->title, $notice->url),
                 'url' => NotifyClient::https($notice->url ?? route('my-work.index')),
             ], $id);
         }
