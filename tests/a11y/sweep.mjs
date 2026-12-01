@@ -14,6 +14,8 @@ for (const scheme of ['light','dark']) for (const w of [1440,390]) {
   const c=await b.newContext({viewport:{width:w,height:900},colorScheme:scheme}); const p=await c.newPage(); const errs=[];
   p.on('console',m=>{ if(m.type()==='error') errs.push(m.text().slice(0,160)); });
   async function check(u){ errs.length=0; let s=0; try{ const r=await p.goto(BASE+u,{waitUntil:'networkidle',timeout:45000}); s=r?.status(); }catch(e){ return {u,scheme,w,status:'ERR'}; }
+    // Entrance animations start transparent: measure the page as people read it, after they finish.
+    await p.evaluate(()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>null))));
     const ov=await p.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
     let viol=[]; try{ const r=await new AxeBuilder({page:p}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze(); viol=r.violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>({id:v.id,impact:v.impact,n:v.nodes.length,ex:v.nodes[0]?.html?.slice(0,120)})); }catch(e){ viol=[{id:'axe-error'}]; }
     if (shots.has(u)) await p.screenshot({path:`shot-${scheme}-${w}-${u.replace(/\W+/g,'_')}.png`});
