@@ -69,11 +69,14 @@ class DashboardController extends Controller
 
         // Hiring at a glance for anyone who works the pipeline (R-32 Phase 4).
         if ($access?->canReviewCandidates()) {
+            // EA-1 (T-03): a hiring manager's figures cover only the roles they are named on.
+            $roles = $access->reviewableVacancyIds();
+            $apps = fn () => Application::query()->when($roles !== null, fn ($q) => $q->whereIn('vacancy_id', $roles));
             $data['hiring'] = [
-                'openRoles' => Vacancy::query()->where('status', 'published')->count(),
-                'newApplications' => Application::query()->where('stage', 'new')->count(),
-                'upcomingInterviews' => Interview::query()->where('status', 'scheduled')->where('starts_at', '>=', now())->where('starts_at', '<=', now()->addDays(7))->count(),
-                'offersOut' => Offer::query()->where('status', 'sent')->count(),
+                'openRoles' => Vacancy::query()->when($roles !== null, fn ($q) => $q->whereKey($roles))->where('status', 'published')->count(),
+                'newApplications' => $apps()->where('stage', 'new')->count(),
+                'upcomingInterviews' => Interview::query()->whereIn('application_id', $apps()->select('id'))->where('status', 'scheduled')->where('starts_at', '>=', now())->where('starts_at', '<=', now()->addDays(7))->count(),
+                'offersOut' => Offer::query()->whereIn('application_id', $apps()->select('id'))->where('status', 'sent')->count(),
             ];
         }
 

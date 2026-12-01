@@ -94,6 +94,7 @@ class HiringStepsAndCostsTest extends TestCase
         $manager = $this->memberOf($owner, 'viewer');
         HrGrant::create(['team_id' => $owner->currentTeam->id, 'user_id' => $manager->id, 'capability' => HrGrant::HIRING_MANAGER, 'granted_by' => $owner->id]);
         $vacancy = $this->role($owner);
+        $vacancy->hiringManagers()->attach($manager->id, ['team_id' => $vacancy->team_id]);
         $hired = $this->applicant($vacancy, 'Ayanda Khumalo');
         $this->applicant($vacancy, 'Bongani Ndlovu');
 

@@ -146,15 +146,19 @@ return [
     'features' => [
         // Accounts are created by InfoDot at first sign-in; public sign-up is closed unless ALLOW_REGISTRATION=true.
         ...(env('ALLOW_REGISTRATION', false) ? [Features::registration()] : []),
-        Features::resetPasswords(),
+        // EA-1 (S-03): with InfoDot sign-in enforced (DOTSSO_ENABLED, and no operator override DOTSSO_ALLOW_LOCAL_LOGIN), a
+        // person's password, reset and second factor live in InfoDot only, so the local ones are not offered at all.
+        ...((! env('DOTSSO_ENABLED', false) || env('DOTSSO_ALLOW_LOCAL_LOGIN', false)) ? [
+            Features::resetPasswords(),
+            Features::updatePasswords(),
+            Features::twoFactorAuthentication([
+                'confirm' => true,
+                'confirmPassword' => true,
+                // 'window' => 0,
+            ]),
+        ] : []),
         // Features::emailVerification(),
         Features::updateProfileInformation(),
-        Features::updatePasswords(),
-        Features::twoFactorAuthentication([
-            'confirm' => true,
-            'confirmPassword' => true,
-            // 'window' => 0,
-        ]),
     ],
 
 ];

@@ -24,7 +24,7 @@ class CandidateController extends Controller
     public function index(Request $request): View
     {
         $access = HrAccess::current($request->user());
-        abort_unless($access?->canReviewCandidates(), 403);
+        abort_unless($access?->canSearchCandidates(), 403);
 
         $q = trim((string) $request->query('q', ''));
         $state = in_array($request->query('state'), ['open', 'decided'], true) ? (string) $request->query('state') : 'all';

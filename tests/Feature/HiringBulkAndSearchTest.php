@@ -80,6 +80,7 @@ class HiringBulkAndSearchTest extends TestCase
         $a = $this->applicant($role, 'Ayanda Khumalo');
         $hiringManager = $this->memberOf($owner, 'viewer');
         HrGrant::create(['team_id' => $owner->currentTeam->id, 'user_id' => $hiringManager->id, 'capability' => HrGrant::HIRING_MANAGER, 'granted_by' => $owner->id]);
+        $role->hiringManagers()->attach($hiringManager->id, ['team_id' => $role->team_id]);
 
         $this->actingAs($hiringManager)->post(route('hiring.bulk', $role), ['application_ids' => [$a->id], 'stage' => 'shortlisted'])->assertForbidden();
         $this->actingAs($hiringManager)->get(route('hiring.show', $role))->assertOk()->assertDontSee('bulk-form', false);

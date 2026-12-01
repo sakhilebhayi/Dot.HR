@@ -143,6 +143,11 @@ class EcosystemAuthController extends Controller
         // A new session id at the moment of login, so a session id planted before it is useless.
         $request->session()->regenerate();
 
+        // EA-1 (S-04): recorded like an OIDC sign-in, so InfoDot's global sign-out (back-channel) ends this session too.
+        if (filled($user->infodot_user_uuid)) {
+            $request->session()->put('dotsso.session', ['sub' => (string) $user->infodot_user_uuid, 'at_ms' => (int) floor(microtime(true) * 1000)]);
+        }
+
         // R-50: what InfoDot said about the person's personal workspace for this platform, kept with the sign-in so
         // the local personal workspace is not a way round the check. No answer (an older InfoDot): remember nothing.
         if ($personal === null) {

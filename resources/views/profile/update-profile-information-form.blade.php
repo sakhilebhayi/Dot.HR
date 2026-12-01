@@ -62,7 +62,12 @@
         <!-- Email -->
         <div class="col-span-6 sm:col-span-4">
             <x-label for="email" value="{{ __('Email') }}" />
-            <x-input id="email" type="email" class="mt-1 block w-full" wire:model="state.email" required autocomplete="username" />
+            @if (\App\Actions\Fortify\UpdateUserProfileInformation::emailLocked($this->user))
+                <x-input id="email" type="email" class="mt-1 block w-full" wire:model="state.email" readonly aria-describedby="email-owner" autocomplete="username" />
+                <p id="email-owner" class="text-sm mt-2">{{ __('Your email address comes from InfoDot. Change it in InfoDot and it follows here at your next sign-in.') }}</p>
+            @else
+                <x-input id="email" type="email" class="mt-1 block w-full" wire:model="state.email" required autocomplete="username" />
+            @endif
             <x-input-error for="email" class="mt-2" />
 
             @if (Laravel\Fortify\Features::enabled(Laravel\Fortify\Features::emailVerification()) && ! $this->user->hasVerifiedEmail())

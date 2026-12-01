@@ -27,7 +27,7 @@ class ApplicationController extends Controller
 {
     public function show(Request $request, Application $application): View
     {
-        $access = $this->reviewer($request);
+        $access = $this->reviewer($request, $application);
 
         $application->load(['vacancy', 'user.professionalProfile.skills', 'user.professionalProfile.entries', 'notes.author', 'events.actor', 'interviews', 'offers']);
         $profile = $application->user->professionalProfile;
@@ -145,7 +145,7 @@ class ApplicationController extends Controller
 
     public function note(Request $request, Application $application): RedirectResponse
     {
-        $this->reviewer($request);
+        $this->reviewer($request, $application);
 
         $data = $request->validate(['body' => ['required', 'string', 'max:4000']]);
 
@@ -218,7 +218,7 @@ class ApplicationController extends Controller
     /** Employer-only verdict: never shown to the candidate. Hiring managers may give it. */
     public function feedback(Request $request, Application $application, int $interview): RedirectResponse
     {
-        $this->reviewer($request);
+        $this->reviewer($request, $application);
 
         $data = $request->validate([
             'recommendation' => ['required', Rule::in(array_keys(Interview::RECOMMENDATIONS))],
@@ -343,10 +343,15 @@ class ApplicationController extends Controller
         return $access;
     }
 
-    private function reviewer(Request $request): HrAccess
+    private function reviewer(Request $request, ?Application $application = null): HrAccess
     {
         $access = HrAccess::current($request->user());
         abort_unless($access?->canReviewCandidates(), 403);
+
+        // EA-1 (T-03): a hiring manager reviews only the roles they are named on.
+        if ($application !== null) {
+            abort_unless($access->canReviewVacancy($application->vacancy), 404);
+        }
 
         return $access;
     }

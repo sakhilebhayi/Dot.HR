@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Hiring;
 
 use App\Http\Controllers\Controller;
 use App\Models\Application;
+use App\Models\HrGrant;
 use App\Models\ProfessionalProfile;
+use App\Models\User;
 use App\Models\Vacancy;
 use App\Services\Hr\Audit;
 use App\Services\Intelligence\InternalTalent;
@@ -12,6 +14,7 @@ use App\Services\Recruitment\SkillMatch;
 use App\Support\Hr\HrAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -27,7 +30,10 @@ class VacancyController extends Controller
     {
         $access = $this->reviewer($request);
 
+        $ids = $access->reviewableVacancyIds();
+
         $vacancies = Vacancy::query()
+            ->when($ids !== null, fn ($query) => $query->whereKey($ids))
             ->withCount([
                 'applications',
                 'applications as open_applications_count' => fn ($q) => $q->whereIn('stage', Application::OPEN_STAGES),
@@ -42,9 +48,9 @@ class VacancyController extends Controller
 
     public function create(Request $request): View
     {
-        $this->recruiter($request);
+        $access = $this->recruiter($request);
 
-        return view('hiring.form', ['vacancy' => new Vacancy(['work_type' => 'full_time', 'arrangement' => 'on_site', 'pay_basis' => 'salary', 'openings' => 1, 'currency' => 'ZAR'])]);
+        return view('hiring.form', ['managers' => $this->managerChoices($access), 'vacancy' => new Vacancy(['work_type' => 'full_time', 'arrangement' => 'on_site', 'pay_basis' => 'salary', 'openings' => 1, 'currency' => 'ZAR'])]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -57,6 +63,7 @@ class VacancyController extends Controller
             'created_by' => $request->user()->id,
             'status' => 'draft',
         ])->save();
+        $this->syncHiringManagers($request, $vacancy, $access);
 
         Audit::record('vacancy.created', $vacancy, ['title'], [], $vacancy->team_id);
 
@@ -65,16 +72,17 @@ class VacancyController extends Controller
 
     public function edit(Request $request, Vacancy $vacancy): View
     {
-        $this->recruiter($request);
+        $access = $this->recruiter($request);
 
-        return view('hiring.form', ['vacancy' => $vacancy]);
+        return view('hiring.form', ['vacancy' => $vacancy, 'managers' => $this->managerChoices($access)]);
     }
 
     public function update(Request $request, Vacancy $vacancy): RedirectResponse
     {
-        $this->recruiter($request);
+        $access = $this->recruiter($request);
 
         $vacancy->fill($this->validated($request))->save();
+        $this->syncHiringManagers($request, $vacancy, $access);
 
         return redirect()->route('hiring.show', $vacancy)->with('status', 'Role updated.');
     }
@@ -137,6 +145,7 @@ class VacancyController extends Controller
     public function show(Request $request, Vacancy $vacancy, InternalTalent $talent): View
     {
         $access = $this->reviewer($request);
+        abort_unless($access->canReviewVacancy($vacancy), 404);
 
         $applications = $vacancy->applications()->with(['user.professionalProfile.skills', 'step'])->latest()->get();
 
@@ -204,6 +213,34 @@ class VacancyController extends Controller
         $data['pay_max'] ??= null;
 
         return $data;
+    }
+
+    /**
+     * EA-1 (T-03): members holding the hiring manager grant, who can be named on a role.
+     *
+     * @return Collection<int, User>
+     */
+    private function managerChoices(HrAccess $access): Collection
+    {
+        $ids = HrGrant::query()->where('team_id', $access->team()->id)->where('capability', HrGrant::HIRING_MANAGER)->pluck('user_id');
+
+        return $access->team()->allUsers()->whereIn('id', $ids)->sortBy('name')->values();
+    }
+
+    /** EA-1 (T-03): names the role's hiring managers; only members holding the grant can be named. Audited. */
+    private function syncHiringManagers(Request $request, Vacancy $vacancy, HrAccess $access): void
+    {
+        $request->validate(['hiring_managers' => ['nullable', 'array', 'max:50'], 'hiring_managers.*' => ['integer']]);
+
+        $allowed = $this->managerChoices($access)->pluck('id')->all();
+        $wanted = collect($request->input('hiring_managers', []))->map(fn ($id) => (int) $id)->intersect($allowed)->unique()->values();
+        $before = $vacancy->hiringManagers()->pluck('users.id')->map(fn ($id) => (int) $id)->sort()->values();
+
+        $vacancy->hiringManagers()->sync($wanted->mapWithKeys(fn ($id) => [$id => ['team_id' => $vacancy->team_id]])->all());
+
+        if ($before->all() !== $wanted->sort()->values()->all()) {
+            Audit::record('vacancy.hiring_managers_changed', $vacancy, ['hiring_managers'], [], $vacancy->team_id);
+        }
     }
 
     private function recruiter(Request $request): HrAccess
