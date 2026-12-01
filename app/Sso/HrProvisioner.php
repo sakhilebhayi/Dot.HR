@@ -3,11 +3,14 @@
 namespace App\Sso;
 
 use App\Actions\Ecosystem\ProvisionUserFromInfoDot;
+use App\Actions\Ecosystem\RecheckCompanyMembership;
 use App\Mail\SsoClaimCodeMail;
 use App\Models\User;
 use Dot\SsoClient\Contracts\UserProvisioner;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 /**
  * What the shared sign-in package needs to know about HR's users table. Matching rules and the claim flow live in the
@@ -57,12 +60,56 @@ class HrProvisioner implements UserProvisioner
 
     public function afterSignIn(Authenticatable $user, array $claims): void
     {
-        // Nothing yet: company teams come from the team sync of the legacy /go handoff (company data is not in the OIDC token
-        // until phase 3/4). The personal workspace exists from the first sign-in because the personal team is made at creation.
+        // EA-1 (T-01): company teams are not in the OIDC token, so InfoDot is asked directly whether this person is still a
+        // member of each company team they hold here; one they have left is removed now, and roles follow InfoDot's. An
+        // unclear answer changes nothing. The personal workspace exists from the first sign-in (made at creation).
+        if ($user instanceof User) {
+            $this->followInfoDotEmail($user, $claims);
+
+            try {
+                app(RecheckCompanyMembership::class)($user);
+            } catch (Throwable $e) {
+                report($e); // never stands between a person and signing in
+            }
+        }
     }
 
     public function sendClaimCode(Authenticatable $user, string $code, int $minutes): void
     {
         Mail::to($user->email)->send(new SsoClaimCodeMail($user->name, $code, $minutes));
+    }
+
+    /**
+     * EA-1 (S-01): the email of an InfoDot-linked account follows InfoDot's verified address (the package only signs in with
+     * `email_verified: true`), so the address employee linking trusts is always the one InfoDot proved. Skipped when another
+     * local account already holds that address (it is left for the claim flow and logged).
+     *
+     * @param  array<string, mixed>  $claims
+     */
+    private function followInfoDotEmail(User $user, array $claims): void
+    {
+        $email = mb_strtolower(trim((string) ($claims['email'] ?? '')));
+
+        if ($email === '' || ! filled($user->infodot_user_uuid) || ! hash_equals((string) $user->infodot_user_uuid, (string) ($claims['sub'] ?? ''))) {
+            return;
+        }
+
+        if ($email === mb_strtolower((string) $user->email)) {
+            if ($user->email_verified_at === null) {
+                $user->forceFill(['email_verified_at' => now()])->save();
+            }
+
+            return;
+        }
+
+        if (User::query()->whereRaw('lower(email) = ?', [$email])->whereKeyNot($user->getKey())->exists()) {
+            Log::warning('InfoDot email not copied: another local account holds that address.', ['user_id' => $user->id]);
+
+            return;
+        }
+
+        // Two saves: User's saving hook drops the verification of any changed address, then InfoDot's proof sets it again.
+        $user->forceFill(['email' => $email])->save();
+        $user->forceFill(['email_verified_at' => now()])->save();
     }
 }

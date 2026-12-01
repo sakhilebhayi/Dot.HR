@@ -130,7 +130,7 @@ class SyncTeamsFromInfoDot
             return; // the local owner needs no membership row
         }
 
-        $localRole = $this->localRole($role);
+        $localRole = self::localRole($role);
 
         if ($user->belongsToTeam($team)) {
             $team->users()->updateExistingPivot($user->id, ['role' => $localRole]);
@@ -162,7 +162,8 @@ class SyncTeamsFromInfoDot
         }
     }
 
-    private function localRole(string $infodotRole): string
+    /** InfoDot's company role as this app's team role (owner and admin are admin here). */
+    public static function localRole(string $infodotRole): string
     {
         $wanted = in_array($infodotRole, ['owner', 'admin'], true) ? 'admin' : ($infodotRole === 'editor' ? 'editor' : 'viewer');
 

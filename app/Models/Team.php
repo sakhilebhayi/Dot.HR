@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\TeamFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -53,6 +54,30 @@ class Team extends JetstreamTeam
             'personal_team' => 'boolean',
             'weekly_ordinary_hours' => 'integer',
         ];
+    }
+
+    /** Linked to a company in InfoDot (never a personal workspace). */
+    public function isInfoDotCompany(): bool
+    {
+        return ! $this->personal_team && filled($this->infodot_team_uuid);
+    }
+
+    /**
+     * EA-1 (T-04): may this team recruit (publish roles on the public board, count as an "employer" for profile visibility)?
+     * Under enforced InfoDot sign-in only a company InfoDot knows does: every person owns a personal workspace, so letting
+     * those recruit would make "employers only" mean "anyone" and open the board to roles no business stands behind. A
+     * personal workspace keeps every other HR feature InfoDot entitles it to. Without InfoDot sign-in (local development and
+     * the test suite) every team may.
+     */
+    public function recruits(): bool
+    {
+        return ! config('dotsso.enabled') || $this->isInfoDotCompany();
+    }
+
+    /** @param  Builder<Team>  $query */
+    public function scopeRecruiting(Builder $query): void
+    {
+        $query->when(config('dotsso.enabled'), fn (Builder $q) => $q->where('personal_team', false)->whereNotNull('infodot_team_uuid'));
     }
 
     protected static function booted(): void

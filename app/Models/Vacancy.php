@@ -6,6 +6,7 @@ use App\Models\Concerns\HasTeamScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
@@ -85,6 +86,12 @@ class Vacancy extends Model
     }
 
     /** @return HasMany<Application, $this> */
+    /** EA-1 (T-03): the hiring managers named on this role; only they (besides recruiters and HR admins) review it. */
+    public function hiringManagers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'vacancy_hiring_managers')->withPivot('team_id')->withTimestamps();
+    }
+
     public function applications(): HasMany
     {
         return $this->hasMany(Application::class);
@@ -103,7 +110,10 @@ class Vacancy extends Model
      */
     public function scopeOpenToPublic(Builder $query): void
     {
-        $query->where('status', 'published')
+        // EA-1 (T-04): only a real business recruits in public: never a personal workspace, and under InfoDot sign-in only a
+        // company InfoDot knows.
+        $query->whereIn('team_id', Team::query()->recruiting()->select('id'))
+            ->where('status', 'published')
             ->where(fn (Builder $q) => $q->whereNull('closes_on')->orWhereDate('closes_on', '>=', today()));
     }
 

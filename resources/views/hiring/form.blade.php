@@ -113,6 +113,19 @@
             </div>
         </div>
 
+        @if (($managers ?? collect())->isNotEmpty())
+            @php($named = collect(old('hiring_managers', $vacancy->exists ? $vacancy->hiringManagers()->pluck('users.id')->all() : []))->map(fn ($id) => (int) $id))
+            <fieldset>
+                <legend>Hiring managers for this role <span class="dot-note">(they review its applicants and give interview feedback; they see no other role)</span></legend>
+                @foreach ($managers as $manager)
+                    <label style="display:flex;gap:8px;align-items:center;font-weight:400;">
+                        <input type="checkbox" name="hiring_managers[]" value="{{ $manager->id }}" @checked($named->contains($manager->id))>
+                        {{ $manager->name }}
+                    </label>
+                @endforeach
+            </fieldset>
+        @endif
+
         <div style="display:flex;gap:8px;">
             <button type="submit" class="dot-btn dot-btn-primary">{{ $vacancy->exists ? 'Save changes' : 'Save draft' }}</button>
             <a href="{{ $vacancy->exists ? route('hiring.show', $vacancy) : route('hiring.index') }}" class="dot-btn dot-btn-ghost">Cancel</a>

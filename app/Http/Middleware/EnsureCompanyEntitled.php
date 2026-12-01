@@ -2,13 +2,16 @@
 
 namespace App\Http\Middleware;
 
+use App\Actions\Ecosystem\RecheckCompanyMembership;
 use App\Models\Team;
+use App\Models\User;
 use App\Services\InfoDot\CompanyEntitlement;
 use App\Support\Entitlement\Refusal;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /**
  * A person who is already signed in stops at a plain page once their current company no longer holds Dot.HR
@@ -52,7 +55,7 @@ class EnsureCompanyEntitled
         $word = $this->refusal($request);
 
         if ($word === null) {
-            return $next($request);
+            return $this->removedFromCompany($request) ? $this->removed($request) : $next($request);
         }
 
         // Livewire throws away any non-redirect response a middleware returns on its update endpoint, so a refused
@@ -101,6 +104,45 @@ class EnsureCompanyEntitled
         }
 
         return $answer !== null && $answer['state'] === CompanyEntitlement::NOT_HELD ? ($answer['status'] ?? 'not_activated') : null;
+    }
+
+    /**
+     * EA-1 (T-01): is the person still a member of their current company in InfoDot? Asked at most once a minute per person
+     * and company. Someone removed there leaves the team here now, and the request does not go on as that company. An
+     * unclear answer, or any failure, carries on.
+     */
+    private function removedFromCompany(Request $request): bool
+    {
+        $user = $request->user() ?? Auth::guard('web')->user();
+        $team = $user?->currentTeam;
+
+        if (! $user instanceof User || ! $team instanceof Team || $team->personal_team || blank($team->infodot_team_uuid) || blank($user->infodot_user_uuid)) {
+            return false;
+        }
+
+        try {
+            return app(RecheckCompanyMembership::class)($user, $team) !== [];
+        } catch (Throwable $e) {
+            report($e);
+
+            return false;
+        }
+    }
+
+    /** The person was just removed from the company they were working in: nothing behind this runs as that company. */
+    private function removed(Request $request): Response
+    {
+        $message = 'You are no longer a member of that company in InfoDot, so its records are closed to you here.';
+
+        if ($this->isLivewireUpdate($request)) {
+            abort(403, $message);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message, 'reason' => 'not_a_member'], 403)->header('Cache-Control', 'no-store, private');
+        }
+
+        return redirect()->route('dashboard')->with('flash.banner', $message)->with('flash.bannerStyle', 'danger');
     }
 
     /** 503 with the message and nothing else: no record is read, changed, deleted, and the person is not signed out. */

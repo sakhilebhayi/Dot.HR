@@ -4,6 +4,7 @@ namespace App\Actions\Hr;
 
 use App\Models\Employee;
 use App\Models\User;
+use App\Services\Hr\Audit;
 use App\Support\Hr\EmailIndex;
 
 /**
@@ -80,6 +81,9 @@ class LinkEmployeesByEmail
 
         $employee->forceFill(['user_id' => $user->id])->save();
         $user->forgetHrEmployee();
+
+        // EA-1: every automatic link is on the audit trail (who was linked to which record, never the address).
+        Audit::record('employee.linked_by_email', $employee, ['user_id'], ['user_id' => ['from' => null, 'to' => $user->id]]);
 
         return true;
     }

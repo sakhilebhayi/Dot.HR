@@ -154,7 +154,11 @@ class HeaderSearchTest extends TestCase
 
         $this->assertArrayNotHasKey('Candidates', $this->search($manager, 'zuko'));
 
+        // EA-1 (T-03): a hiring manager works from the roles they are named on, not a business-wide candidate search.
         HrGrant::query()->create(['team_id' => $owner->currentTeam->id, 'user_id' => $manager->id, 'capability' => HrGrant::HIRING_MANAGER, 'granted_by' => $owner->id]);
+        $this->assertArrayNotHasKey('Candidates', $this->search($manager, 'zuko'));
+
+        HrGrant::query()->create(['team_id' => $owner->currentTeam->id, 'user_id' => $manager->id, 'capability' => HrGrant::RECRUITER, 'granted_by' => $owner->id]);
         $this->assertArrayHasKey('Candidates', $this->search($manager, 'zuko'));
     }
 

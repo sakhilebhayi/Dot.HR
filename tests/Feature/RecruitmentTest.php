@@ -272,6 +272,22 @@ class RecruitmentTest extends TestCase
         $this->actingAs($member)->get(route('hiring.index'))->assertForbidden();
         $this->actingAs($member)->post(route('hiring.store'), $this->rolePayload())->assertForbidden();
 
+        // EA-1 (T-03): a hiring manager reviews only roles they are named on.
+        $this->actingAs($hiringManager)->get(route('hiring.applications.show', $application))->assertNotFound();
+        $this->actingAs($hiringManager)->post(route('hiring.applications.note', $application), ['body' => 'Too early.'])->assertNotFound();
+        $this->actingAs($hiringManager)->get(route('hiring.candidates'))->assertForbidden();
+
+        // Only members holding the grant can be named; the viewer is ignored.
+        $this->actingAs($owner)->put(route('hiring.update', $vacancy), $this->rolePayload(['hiring_managers' => [$hiringManager->id, $member->id]]))->assertRedirect();
+        $this->assertSame([$hiringManager->id], $vacancy->fresh()->hiringManagers()->pluck('users.id')->map(fn ($id) => (int) $id)->all());
+        $this->assertDatabaseHas('hr_audit_log', ['action' => 'vacancy.hiring_managers_changed', 'subject_id' => $vacancy->id]);
+
+        $other = $this->publishedRole($owner, ['title' => 'Driver']);
+        $otherApplication = $this->apply($this->candidate(), $other);
+        $this->actingAs($hiringManager)->get(route('hiring.index'))->assertOk()->assertSee('Bookkeeper')->assertDontSee('Driver');
+        $this->actingAs($hiringManager)->get(route('hiring.show', $other))->assertNotFound();
+        $this->actingAs($hiringManager)->get(route('hiring.applications.show', $otherApplication))->assertNotFound();
+
         $this->actingAs($hiringManager)->get(route('hiring.applications.show', $application))->assertOk();
         $this->actingAs($hiringManager)->post(route('hiring.applications.note', $application), ['body' => 'Good fit.'])->assertRedirect();
         $this->actingAs($hiringManager)->post(route('hiring.applications.move', $application), ['stage' => 'rejected'])->assertForbidden();

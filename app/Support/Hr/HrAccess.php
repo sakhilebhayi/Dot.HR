@@ -8,7 +8,9 @@ use App\Models\HrGrant;
 use App\Models\ImprovementPlan;
 use App\Models\Team;
 use App\Models\User;
+use App\Models\Vacancy;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The single definition of who may see and do what in Dot.HR. Every policy, controller
@@ -102,16 +104,57 @@ final class HrAccess
             ->exists();
     }
 
-    /** May publish roles and work the hiring pipeline. Membership alone never confers it. */
+    /**
+     * May publish roles and work the hiring pipeline. Membership alone never confers it, and a team that does not recruit
+     * (a personal workspace; under InfoDot sign-in, a team InfoDot does not know) never does (EA-1 T-04).
+     */
     public function canRecruit(): bool
     {
-        return $this->isAdmin() || $this->hasGrant(HrGrant::RECRUITER);
+        return $this->team->recruits() && ($this->isAdmin() || $this->hasGrant(HrGrant::RECRUITER));
     }
 
-    /** May review candidates and give feedback (Phase 4 limits it to their own roles). */
+    /** May open Hiring: recruiters, and hiring managers for the roles they are named on. */
     public function canReviewCandidates(): bool
     {
-        return $this->canRecruit() || $this->hasGrant(HrGrant::HIRING_MANAGER);
+        return $this->canRecruit() || ($this->team->recruits() && $this->hasGrant(HrGrant::HIRING_MANAGER));
+    }
+
+    /**
+     * EA-1 (T-03): the roles this person may review: null means every role (recruiters and HR admins); a hiring manager gets
+     * only the roles they are named on.
+     *
+     * @return list<int>|null
+     */
+    public function reviewableVacancyIds(): ?array
+    {
+        if ($this->canRecruit()) {
+            return null;
+        }
+
+        if (! $this->canReviewCandidates()) {
+            return [];
+        }
+
+        return DB::table('vacancy_hiring_managers')->where('team_id', $this->team->id)->where('user_id', $this->user->id)
+            ->pluck('vacancy_id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /** EA-1 (T-03): may review this role's applications, notes and interview feedback. */
+    public function canReviewVacancy(Vacancy $vacancy): bool
+    {
+        if ($vacancy->team_id !== $this->team->id) {
+            return false;
+        }
+
+        $ids = $this->reviewableVacancyIds();
+
+        return $ids === null || in_array($vacancy->id, $ids, true);
+    }
+
+    /** EA-1 (T-03): the business-wide candidate search is for recruiters only; hiring managers work from their roles. */
+    public function canSearchCandidates(): bool
+    {
+        return $this->canRecruit();
     }
 
     /** May build schedules, record or correct attendance and decide timesheets (R-32 Phase 6a). */

@@ -31,7 +31,8 @@ class TeamPolicy
      */
     public function create(User $user): bool
     {
-        return true;
+        // EA-1 (T-04): under InfoDot sign-in, companies are made in InfoDot and arrive here by the team sync.
+        return ! config('dotsso.enabled');
     }
 
     /**
@@ -47,7 +48,7 @@ class TeamPolicy
      */
     public function addTeamMember(User $user, Team $team): bool
     {
-        return $user->ownsTeam($team);
+        return $user->ownsTeam($team) && ! $this->managedByInfoDot($team);
     }
 
     /**
@@ -55,7 +56,7 @@ class TeamPolicy
      */
     public function updateTeamMember(User $user, Team $team): bool
     {
-        return $user->ownsTeam($team);
+        return $user->ownsTeam($team) && ! $this->managedByInfoDot($team);
     }
 
     /**
@@ -63,7 +64,17 @@ class TeamPolicy
      */
     public function removeTeamMember(User $user, Team $team): bool
     {
-        return $user->ownsTeam($team);
+        return $user->ownsTeam($team) && ! $this->managedByInfoDot($team);
+    }
+
+    /**
+     * EA-1 (T-02): a company linked to InfoDot has its members and roles set in InfoDot only (the team sync and
+     * RecheckCompanyMembership apply them here), so nobody can add, re-role or remove members locally, and a pending local
+     * invitation cannot be accepted. A member may still leave (RemoveTeamMember allows yourself).
+     */
+    private function managedByInfoDot(Team $team): bool
+    {
+        return $team->isInfoDotCompany();
     }
 
     /**

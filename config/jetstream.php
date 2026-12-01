@@ -62,7 +62,9 @@ return [
         // Features::profilePhotos(),
         // Features::api(),
         Features::teams(['invitations' => true]),
-        Features::accountDeletion(),
+        // EA-1: deleting the account here needs a local password an InfoDot-only person never had, and would also remove the
+        // companies they own; under enforced InfoDot sign-in it is off (EA-3 adds an erasure request that keeps company records).
+        ...((! env('DOTSSO_ENABLED', false) || env('DOTSSO_ALLOW_LOCAL_LOGIN', false)) ? [Features::accountDeletion()] : []),
     ],
 
     /*

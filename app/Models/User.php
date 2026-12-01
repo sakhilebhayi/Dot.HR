@@ -58,6 +58,21 @@ class User extends Authenticatable
         'profile_photo_url',
     ];
 
+    /**
+     * EA-1 (S-01): an email address is only ever "verified" for the address that was verified. Whatever changes it (a form,
+     * an import, a console fix), the verification goes with it unless the same save sets it again, so employee linking
+     * (LinkEmployeesByEmail) and InfoDot's verified-email matching never trust an address nobody proved.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (User $user) {
+            if ($user->exists && $user->isDirty('email') && ! $user->isDirty('email_verified_at')
+                && mb_strtolower((string) $user->email) !== mb_strtolower((string) $user->getOriginal('email'))) {
+                $user->email_verified_at = null;
+            }
+        });
+    }
+
     /** @var array<int, Employee|null> */
     private array $hrEmployeeCache = [];
 

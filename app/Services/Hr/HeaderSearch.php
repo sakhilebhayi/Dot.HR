@@ -86,7 +86,7 @@ class HeaderSearch
                 ->all();
         }
 
-        if ($access->canReviewCandidates()) {
+        if ($access->canSearchCandidates()) {
             $groups['Candidates'] = $this->candidates($team, $like);
         }
 

@@ -211,7 +211,10 @@ class CompanyEntitlementTest extends TestCase
     {
         Http::swap(new Factory);
         Http::fake([self::READ => function ($request) use ($response) {
-            $this->asked++;
+            // EA-1: the membership recheck reads the same endpoint with `member=`; only entitlement reads are counted here.
+            if (! str_contains($request->url(), 'member=')) {
+                $this->asked++;
+            }
 
             return $response instanceof \Closure ? $response($request) : $response;
         }]);
