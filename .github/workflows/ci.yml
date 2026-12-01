@@ -11,7 +11,9 @@ on:
   pull_request:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # EA-4 (O-07): the workflow and event are part of the group, so a deploy's own CI gate (workflow_call) never cancels
+  # main's push CI, or the other way round.
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

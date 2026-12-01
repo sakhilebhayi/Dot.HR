@@ -38,10 +38,20 @@ return [
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-            'busy_timeout' => null,
-            'journal_mode' => null,
-            'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            // EA-4 (P-01): production runs on this SQLite file. Web requests, the queue worker and the scheduler write to it at
+            // the same time, and sessions, cache and the queue live in it too, so:
+            //  - busy_timeout: a writer waits up to 5 s for the lock instead of failing at once with "database is locked";
+            //  - WAL: readers never block the writer and the writer never blocks readers (needs a local disk, which the
+            //    cPanel home directory is);
+            //  - synchronous NORMAL: the safe pairing with WAL (a power cut can lose the last commit, never corrupt);
+            //  - IMMEDIATE transactions: a transaction takes the write lock when it starts, so a read-then-write (leave
+            //    balance checks, the compare-and-set state changes) waits its turn instead of failing when it upgrades.
+            //    lockForUpdate() is a no-op on SQLite; this is what serialises those writes.
+            // Same settings as Dot.Design (live since 2026-12-01). Keep transactions short: a slow one holds the lock.
+            'busy_timeout' => (int) env('DB_BUSY_TIMEOUT', 5000),
+            'journal_mode' => env('DB_JOURNAL_MODE', 'wal'),
+            'synchronous' => env('DB_SYNCHRONOUS', 'normal'),
+            'transaction_mode' => env('DB_TRANSACTION_MODE', 'IMMEDIATE'),
         ],
 
         'mysql' => [
