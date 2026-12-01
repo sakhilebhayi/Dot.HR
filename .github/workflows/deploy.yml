@@ -31,15 +31,12 @@ name: Deploy to Production
 #      in the new public/build, keep the docroot's build/ in step, migrations,
 #      caches, back up.
 #   4. Cron lines, through the account's shared crontab block (see the step).
-#      This release's lines (decided from the deployed code on every run, see the
-#      step): NONE on main today: routes/console.php schedules nothing and nothing in
-#      app/ is queued, so the crontab is not even written. The open HR stack adds
-#      `hr:purge-expired` (daily; needs the scheduler) and a queued SendNotifyEvent
-#      job (needs a queue worker); once it is on main the next run installs
-#      `schedule:run` and a cron-driven `queue:work --stop-when-empty` (not a daemon)
-#      without anyone editing this file. Lines carry the marker "# dot-hr"; every
+#      Today (EA-8): `schedule:run` every minute and a cron-driven `queue:work --stop-when-empty --timeout=60`
+#      every two minutes, in runner mode (~/.dot-cron.d/hr.cron, started by InfoDot's bounded runner). The
+#      owner's essential-only order (config/dot_cron.php) decides which scheduled jobs actually run.
+#      Lines carry the marker "# dot-hr"; every
 #      other line of the account's crontab is preserved.
-#   5. Smoke check from the runner, like a browser: / and /login answer 200,
+#   5. Smoke check from the runner, like a browser: / answers 200, /login redirects to /sso/login,
 #      the built CSS answers 200, /up answers 200, and a harmless POST /up (a
 #      405) does not return a debug page.
 #

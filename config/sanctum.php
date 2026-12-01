@@ -50,7 +50,8 @@ return [
     |
     */
 
-    'expiration' => null,
+    // EA-8 (S-05): API tokens expire after 30 days (the API feature is off; this bounds any token that exists).
+    'expiration' => (int) env('SANCTUM_EXPIRATION', 60 * 24 * 30),
 
     /*
     |--------------------------------------------------------------------------

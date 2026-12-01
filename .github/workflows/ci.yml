@@ -16,6 +16,10 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
+# EA-8 (O-09): the workflow token reads the repository and nothing more.
+permissions:
+  contents: read
+
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -40,8 +44,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-php-8.4-composer-
 
-      # .env must exist BEFORE composer install: package:discover boots the app,
-      # and with no .env the broadcaster defaults to reverb with null credentials.
+      # .env must exist BEFORE composer install: package:discover boots the app.
       - name: Prepare environment
         run: cp .env.example .env
 
@@ -112,3 +115,44 @@ jobs:
         env:
           BASE: http://127.0.0.1:8031
         run: node tests/a11y/sweep.mjs
+
+  # EA-8 (Q-02, O-02): code quality and dependency gates. PHPStan (level 5) must report nothing, Pint must find nothing to
+  # change, the lock must match composer.json, and no published advisory may affect a runtime dependency.
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+          coverage: none
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, bcmath, curl
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist --no-progress
+          php artisan key:generate
+
+      - name: composer validate
+        run: composer validate --strict --no-check-publish
+
+      - name: composer audit (runtime and dev)
+        run: composer audit --locked
+
+      - name: npm audit (runtime dependencies)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Pint
+        run: vendor/bin/pint --test
+
+      - name: PHPStan
+        run: php vendor/phpstan/phpstan/phpstan analyse --no-progress --memory-limit=2G

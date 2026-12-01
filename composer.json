@@ -2,16 +2,14 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "dot-ecosystem/dot-hr",
     "type": "project",
-    "description": "Dot.HR — the Dot Ecosystem's workforce management platform (employment records, roles, leave), Laravel 12 + Jetstream Teams.",
+    "description": "Dot.HR — the Dot Ecosystem's workforce management platform (employment records, roles, leave), Laravel 13 + Jetstream Teams.",
     "keywords": ["laravel", "framework"],
     "license": "MIT",
     "require": {
         "php": "^8.3",
         "laravel/framework": "^13.8",
         "laravel/jetstream": "^5.5",
-        "laravel/reverb": "^1.0",
         "laravel/sanctum": "^4.0",
-        "laravel/scout": "^10.0",
         "laravel/tinker": "^3.0",
         "livewire/livewire": "^3.6.4"
     },
