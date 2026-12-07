@@ -56,7 +56,7 @@ final class Audit
     {
         return array_diff(
             array_keys($model->getChanges()),
-            ['updated_at', 'deleted_at', 'email_hash'],
+            ['updated_at', 'deleted_at', 'email_hash', 'infodot_user_uuid'],
         );
     }
 

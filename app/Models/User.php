@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Jetstream\HasProfilePhoto;
 use Laravel\Jetstream\HasTeams;
@@ -83,6 +84,15 @@ class User extends Authenticatable
             if ($user->exists && $user->isDirty('email') && ! $user->isDirty('email_verified_at')
                 && mb_strtolower((string) $user->email) !== mb_strtolower((string) $user->getOriginal('email'))) {
                 $user->email_verified_at = null;
+            }
+        });
+
+        // R-81: employee records linked to this account carry its InfoDot person reference, so they follow when the
+        // account is linked to InfoDot (first central sign-in, a claim) or the link is dropped (erasure). Written
+        // straight to the column: it is a derived value, so no employee event fires and nothing is added to the audit log.
+        static::saved(function (User $user) {
+            if ($user->wasChanged('infodot_user_uuid')) {
+                DB::table('employees')->where('user_id', $user->id)->update(['infodot_user_uuid' => $user->infodot_user_uuid]);
             }
         });
     }

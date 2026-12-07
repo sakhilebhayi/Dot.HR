@@ -4,6 +4,7 @@ namespace App\Actions\Ecosystem;
 
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Hr\Audit;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Laravel\Jetstream\Jetstream;
@@ -29,8 +30,15 @@ class SyncTeamsFromInfoDot
 {
     /**
      * @param  array<string, mixed>  $identity  the redeem response
+     * @param  bool  $followActive  what belongs to a sign-in: the company InfoDot says is active becomes the current
+     *                              team, and a person on a refused company is moved off it (R-81: false when the same
+     *                              rules are applied during a session, where the person stays where they are working)
+     * @param  bool  $revoke  detach the person from companies InfoDot no longer lists (R-81: false when the caller
+     *                        confirms each of those with InfoDot's membership question, see RecheckCompanyMembership)
+     * @param  bool  $record  write each company joined and each role changed to the HR audit log, as the membership
+     *                        re-check does for the changes it makes (R-81: true when Connect applies InfoDot's answer)
      */
-    public function __invoke(User $user, array $identity): void
+    public function __invoke(User $user, array $identity, bool $followActive = true, bool $revoke = true, bool $record = false): void
     {
         $listed = collect($identity['teams'] ?? [])
             ->filter(fn ($t) => is_array($t) && filled($t['uuid'] ?? null) && ! ($t['personal'] ?? false))
@@ -39,15 +47,21 @@ class SyncTeamsFromInfoDot
         $admitted = $listed->filter(fn ($t) => self::admits($t));
         $refused = $listed->keys()->diff($admitted->keys())->map(fn ($uuid) => (string) $uuid)->all();
 
-        DB::transaction(function () use ($user, $listed, $admitted, $refused, $identity) {
+        DB::transaction(function () use ($user, $listed, $admitted, $refused, $identity, $followActive, $revoke, $record) {
             foreach ($admitted as $uuid => $info) {
-                $this->apply($user, (string) $uuid, $info);
+                $this->apply($user, (string) $uuid, $info, $record);
                 $this->forgetCachedTeams($user);
             }
 
             // Still listed, entitled or not: a company without the platform keeps its members here.
-            $this->revoke($user, $listed->keys()->map(fn ($uuid) => (string) $uuid)->all());
+            if ($revoke) {
+                $this->revoke($user, $listed->keys()->map(fn ($uuid) => (string) $uuid)->all());
+            }
             $this->forgetCachedTeams($user);
+
+            if (! $followActive) {
+                return;
+            }
 
             $active = $identity['current_team_uuid'] ?? null;
             $team = $active && $admitted->has($active) ? Team::where('infodot_team_uuid', $active)->first() : null;
@@ -106,7 +120,7 @@ class SyncTeamsFromInfoDot
     /**
      * @param  array<string, mixed>  $info
      */
-    private function apply(User $user, string $uuid, array $info): void
+    private function apply(User $user, string $uuid, array $info, bool $record = false): void
     {
         $role = (string) ($info['role'] ?? '');
         $team = Team::where('infodot_team_uuid', $uuid)->first();
@@ -122,6 +136,10 @@ class SyncTeamsFromInfoDot
                 'personal_team' => false,
                 'infodot_team_uuid' => $uuid,
             ]);
+
+            if ($record) {
+                Audit::asSystem(fn () => Audit::record('membership.company_opened_from_infodot', $user, [], [], $team->id));
+            }
         } elseif (filled($info['name'] ?? null) && $team->name !== $info['name']) {
             $team->forceFill(['name' => $info['name']])->save();
         }
@@ -133,9 +151,18 @@ class SyncTeamsFromInfoDot
         $localRole = self::localRole($role);
 
         if ($user->belongsToTeam($team)) {
+            $current = $record ? DB::table('team_user')->where('team_id', $team->id)->where('user_id', $user->id)->value('role') : null;
             $team->users()->updateExistingPivot($user->id, ['role' => $localRole]);
+
+            if ($record && $current !== $localRole) {
+                Audit::asSystem(fn () => Audit::record('membership.role_synced', $user, [], ['role' => ['from' => $current, 'to' => $localRole]], $team->id));
+            }
         } else {
             $team->users()->attach($user->id, ['role' => $localRole]);
+
+            if ($record) {
+                Audit::asSystem(fn () => Audit::record('membership.joined_from_infodot', $user, [], ['role' => ['from' => null, 'to' => $localRole]], $team->id));
+            }
         }
     }
 

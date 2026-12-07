@@ -33,6 +33,7 @@ use Illuminate\Support\Carbon;
  * @property int $team_id
  * @property int|null $position_id
  * @property int|null $user_id
+ * @property string|null $infodot_user_uuid the linked account's InfoDot person reference (R-81); follows user_id, never set by hand
  * @property string $first_name
  * @property string $last_name
  * @property string|null $email
@@ -70,6 +71,14 @@ class Employee extends Model
         'created_by',
     ];
 
+    /**
+     * R-81: the person reference is a link for Dot Connect, not part of the record anyone reads: it is left out of
+     * every array or JSON form of an employee.
+     *
+     * @var list<string>
+     */
+    protected $hidden = ['infodot_user_uuid'];
+
     protected function casts(): array
     {
         return [
@@ -87,6 +96,16 @@ class Employee extends Model
         static::saving(function (Employee $employee): void {
             if ($employee->isDirty('email') || ! $employee->exists) {
                 $employee->email_hash = EmailIndex::hash($employee->email);
+            }
+
+            // R-81: the person reference follows the linked account on every path that links or unlinks one (a form,
+            // LinkEmployeesByEmail, an erasure). It is derived like email_hash: not fillable, and never in the audit log.
+            if ($employee->isDirty('user_id') || ! $employee->exists) {
+                $reference = $employee->user_id === null ? null : User::query()->whereKey($employee->user_id)->value('infodot_user_uuid');
+
+                if ($employee->infodot_user_uuid !== $reference) {
+                    $employee->infodot_user_uuid = $reference;
+                }
             }
         });
     }
