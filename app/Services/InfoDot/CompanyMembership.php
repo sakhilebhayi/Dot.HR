@@ -54,6 +54,20 @@ class CompanyMembership
         return $answer;
     }
 
+    /**
+     * R-81: drop the remembered answer, so the next question goes to InfoDot. Used when InfoDot has just said (a Connect
+     * event) that something about this person in this company changed; a remembered "member" would otherwise stand for
+     * the rest of its minute.
+     */
+    public function forget(string $companyUuid, string $personUuid): void
+    {
+        try {
+            Cache::forget('infodot:membership:'.$this->platform().':'.$companyUuid.':'.$personUuid);
+        } catch (Throwable) {
+            // No cache: nothing is remembered.
+        }
+    }
+
     private function platform(): string
     {
         return (string) config('ecosystem.infodot.platform', 'hr');

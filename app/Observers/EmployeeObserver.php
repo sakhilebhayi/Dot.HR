@@ -15,7 +15,7 @@ class EmployeeObserver
     public function created(Employee $employee): void
     {
         $fields = collect($employee->getAttributes())
-            ->filter(fn ($v, $k) => $v !== null && ! in_array($k, ['id', 'team_id', 'created_at', 'updated_at', 'deleted_at', 'email_hash', 'created_by'], true))
+            ->filter(fn ($v, $k) => $v !== null && ! in_array($k, ['id', 'team_id', 'created_at', 'updated_at', 'deleted_at', 'email_hash', 'infodot_user_uuid', 'created_by'], true))
             ->keys()->values()->all();
 
         Audit::record('employee.created', $employee, $fields);

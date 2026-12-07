@@ -131,8 +131,11 @@ class EnsureCompanyEntitled
         }
     }
 
-    /** The person was just removed from the company they were working in: nothing behind this runs as that company. */
-    private function removed(Request $request): Response
+    /**
+     * The person was just removed from the company they were working in: nothing behind this runs as that company.
+     * Also what FollowBusinessContext answers when following InfoDot (R-81) closed the company the request was made in.
+     */
+    public function removed(Request $request): Response
     {
         $message = 'You are no longer a member of that company in InfoDot, so its records are closed to you here.';
 
@@ -167,8 +170,8 @@ class EnsureCompanyEntitled
         return $request->route()?->getName() === 'default.livewire.update' || $request->is('livewire/update', 'livewire-*/update');
     }
 
-    /** Only routes that require a signed-in person, minus the ways out. */
-    private function guarded(Request $request): bool
+    /** Only routes that require a signed-in person, minus the ways out. FollowBusinessContext (R-81) holds the same routes closed. */
+    public function guarded(Request $request): bool
     {
         $route = $request->route();
 
