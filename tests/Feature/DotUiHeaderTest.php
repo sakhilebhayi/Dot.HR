@@ -374,7 +374,7 @@ class DotUiHeaderTest extends TestCase
         $policy = (string) $response->headers->get('Content-Security-Policy');
         preg_match_all('#https?://[^\s;]+#', $policy, $origins);
         $this->assertEqualsCanonicalizing(
-            ['https://images.unsplash.com', 'https://infodot.co.za', 'https://*.infodot.co.za', 'https://*.infodot.app'],
+            ['https://images.unsplash.com', 'https://infodot.co.za', 'https://*.infodot.co.za'],
             array_values(array_unique($origins[0])),
         );
         $this->assertStringNotContainsString(' https:;', $policy, 'no directive allows every https origin');
