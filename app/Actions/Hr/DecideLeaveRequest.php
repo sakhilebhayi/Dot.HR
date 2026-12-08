@@ -6,12 +6,14 @@ use App\Models\LeaveRequest;
 use App\Models\Shift;
 use App\Models\User;
 use App\Notifications\LifecycleNotification;
+use App\Services\Hr\Audit;
 use App\Services\Hr\LeaveBalance;
 use App\Services\Hr\LeaveCalendar;
 use App\Services\Notify\NotifyClient;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Approves or denies a leave request. Inside one transaction the row is locked and
@@ -50,6 +52,12 @@ class DecideLeaveRequest
                 'reviewed_by' => $actor->id,
                 'reviewed_at' => now(),
             ]);
+
+            // A single admin deciding leave that is about themselves: allowed by LeaveRequestPolicy::decide, and
+            // always on the record, inside the same transaction as the decision.
+            if (Gate::forUser($actor)->check('decidesOwn', $locked)) {
+                Audit::record('leave_request.own_decided_by_sole_admin', $locked, ['status'], ['status' => ['from' => LeaveRequest::STATUS_PENDING, 'to' => $decision]]);
+            }
 
             return $locked;
         });

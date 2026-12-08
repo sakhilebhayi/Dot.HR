@@ -34,6 +34,9 @@
 
     @if ($leaveRequest->status === 'pending')
         @if ($decision->allowed())
+        @if ($decidesOwn)
+            <p class="dot-note" style="margin:0 0 0.75rem;">This is your own leave. You are the only admin, so you decide it, and your decision is kept in the audit log.</p>
+        @endif
         <div style="display:flex;gap:0.75rem;">
             <form method="POST" action="{{ route('leave-requests.approve', $leaveRequest) }}">
                 @csrf
@@ -45,7 +48,7 @@
             </form>
         </div>
         @elseif ($decision->message())
-            <p class="dot-note" style="margin:0;">This is your own request, so someone else decides it. A second admin is needed to approve or deny it.</p>
+            <p class="dot-note" style="margin:0;">This is your own leave, so another admin approves or denies it.</p>
         @endif
 
         @if ($canCancel)
