@@ -3,6 +3,7 @@
 namespace Tests\Feature\Hr;
 
 use App\Models\Employee;
+use App\Models\HrAuditLog;
 use Carbon\Carbon;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -113,26 +114,58 @@ class LeaveDecisionTest extends TestCase
         $this->assertSame('approved', $leave->fresh()->status);
     }
 
-    public function test_a_request_an_admin_filed_cannot_be_decided_by_that_same_admin(): void
+    /** Owner decision 2026-12-08 (audit finding HR-25): leave an admin records for someone else is not the admin's own. */
+    public function test_leave_an_admin_recorded_for_another_employee_can_be_decided_by_that_admin(): void
     {
         $owner = $this->owner();
         $employee = $this->employeeIn($owner->currentTeam);
         $leave = $this->leaveFor($employee, '2026-03-09', '2026-03-10', ['requested_by' => $owner->id]);
 
-        $this->actingAs($owner)->post(route('leave-requests.approve', $leave))->assertForbidden();
-        $this->assertSame('pending', $leave->fresh()->status);
+        $this->actingAs($owner)->get(route('leave-requests.show', $leave))->assertOk()
+            ->assertSee('>Approve<', false)
+            ->assertDontSee('your own request');
+        $this->actingAs($owner)->post(route('leave-requests.approve', $leave))->assertRedirect();
+
+        $this->assertSame('approved', $leave->fresh()->status);
+        $this->assertSame(0, HrAuditLog::withoutTeamScope(fn () => HrAuditLog::where('action', 'leave_request.own_decided_by_sole_admin')->count()));
     }
 
-    public function test_a_sole_admin_with_their_own_request_is_blocked_and_told_a_second_admin_is_needed(): void
+    /** Owner decision 2026-12-08: a business with one admin has nobody else, so that admin decides their own leave, on the record. */
+    public function test_a_sole_admin_decides_their_own_leave_and_it_is_recorded(): void
     {
         $owner = $this->owner();
+        $this->memberOf($owner, 'viewer');
         $employee = $this->employeeIn($owner->currentTeam, $owner);
         $leave = $this->leaveFor($employee, '2026-03-09', '2026-03-10');
 
         $this->actingAs($owner)->get(route('leave-requests.show', $leave))->assertOk()
-            ->assertSee('second admin')
+            ->assertSee('>Approve<', false)
+            ->assertSee('only admin');
+        $this->actingAs($owner)->post(route('leave-requests.approve', $leave))->assertRedirect();
+
+        $this->assertSame('approved', $leave->fresh()->status);
+        $entry = HrAuditLog::withoutTeamScope(fn () => HrAuditLog::where('action', 'leave_request.own_decided_by_sole_admin')->sole());
+        $this->assertSame($owner->id, $entry->actor_user_id);
+        $this->assertSame($leave->id, $entry->subject_id);
+        $this->assertSame(['from' => 'pending', 'to' => 'approved'], $entry->changes['status']);
+    }
+
+    public function test_with_a_second_admin_nobody_decides_their_own_leave(): void
+    {
+        $owner = $this->owner();
+        $second = $this->memberOf($owner, 'admin');
+        $employee = $this->employeeIn($owner->currentTeam, $owner);
+        $leave = $this->leaveFor($employee, '2026-03-09', '2026-03-10');
+
+        $this->actingAs($owner)->get(route('leave-requests.show', $leave))->assertOk()
+            ->assertSee('another admin')
             ->assertDontSee('>Approve<', false);
         $this->actingAs($owner)->post(route('leave-requests.approve', $leave))->assertForbidden();
+        $this->actingAs($owner)->post(route('leave-requests.deny', $leave))->assertForbidden();
+        $this->assertSame('pending', $leave->fresh()->status);
+
+        $this->actingAs($second)->post(route('leave-requests.approve', $leave))->assertRedirect();
+        $this->assertSame('approved', $leave->fresh()->status);
     }
 
     public function test_approval_is_refused_when_the_balance_has_since_run_out(): void

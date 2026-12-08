@@ -138,6 +138,7 @@ class LeaveRequestController extends Controller
             'leaveRequest' => $leaveRequest,
             'canSeeReason' => $canSeeReason,
             'decision' => Gate::forUser($user)->inspect('decide', $leaveRequest),
+            'decidesOwn' => $user->can('decidesOwn', $leaveRequest),
             'canCancel' => $user->can('cancel', $leaveRequest),
             'canDelete' => $user->can('delete', $leaveRequest),
         ]);
