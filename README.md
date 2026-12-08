@@ -12,7 +12,7 @@
 
 <br /><br />
 
-**Part of the Dot Ecosystem** &nbsp;·&nbsp; `hr.infodot.app`
+**Part of the Dot Ecosystem** &nbsp;·&nbsp; `hr.infodot.co.za`
 
 </div>
 
