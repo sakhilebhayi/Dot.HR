@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ChecklistTemplate;
 use App\Models\Employee;
+use App\Models\InfoDotWork;
 use App\Models\LifecycleChecklist;
 use App\Models\LifecycleTask;
 use App\Services\Hr\Lifecycle;
@@ -58,7 +59,11 @@ class LifecycleController extends Controller
     {
         $this->admin($request);
 
-        return view('lifecycle.show', ['checklist' => $checklist->load(['employee', 'tasks.completer'])]);
+        return view('lifecycle.show', [
+            'checklist' => $checklist->load(['employee', 'tasks.completer']),
+            // A checklist started from a business process in InfoDot says so, with the way back to the run.
+            'fromInfoDot' => InfoDotWork::where('team_id', $checklist->team_id)->where('lifecycle_checklist_id', $checklist->id)->oldest('id')->first(),
+        ]);
     }
 
     /**

@@ -28,6 +28,12 @@ class LifecycleTask extends Model
 {
     use HasTeamScope;
 
+    protected static function booted(): void
+    {
+        // The first tick on a checklist from InfoDot shows the step as started there.
+        static::updated(fn (self $task) => $task->wasChanged('completed_at') ? InfoDotWork::reportFor($task->lifecycle_checklist_id) : null);
+    }
+
     protected function casts(): array
     {
         return ['completed_at' => 'datetime'];

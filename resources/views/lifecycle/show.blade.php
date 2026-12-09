@@ -13,6 +13,15 @@
         @unless ($open) · <span class="dot-badge dot-badge-muted">{{ ucfirst($checklist->status) }}</span> @endunless
     </p>
 
+    @if ($fromInfoDot)
+        <p class="dot-note" style="margin:-8px 0 16px;">
+            Started from a business process in InfoDot{{ $fromInfoDot->context ? ': '.$fromInfoDot->context : '' }}. Finishing it here ticks the step there, and cancelling it hands the step back.
+            @if ($fromInfoDot->link)
+                <a href="{{ $fromInfoDot->link }}" rel="noopener">Open the process run</a>
+            @endif
+        </p>
+    @endif
+
     <x-flash />
 
     @foreach (['hr' => 'For HR', 'employee' => 'For '.$checklist->employee->first_name] as $owner => $heading)
@@ -47,7 +56,7 @@
     @if ($open)
         <div style="display:flex;gap:8px;margin-top:22px;flex-wrap:wrap;align-items:center;">
             <form method="POST" action="{{ route('lifecycle.finish', $checklist) }}" style="margin:0;"
-                @if ($checklist->process === 'offboarding') data-confirm="Record {{ $checklist->employee->fullName() }} as having left on {{ $checklist->last_day?->format('j M Y') }}?" @endif>
+                @if ($checklist->process === 'offboarding') data-confirm="Record {{ $checklist->employee->fullName() }} as having left on {{ $checklist->last_day?->format('j M Y') ?? 'today' }}?" @endif>
                 @csrf
                 <button type="submit" class="dot-btn dot-btn-primary">{{ $checklist->process === 'offboarding' ? 'Finish — record the departure' : 'Finish onboarding' }}</button>
             </form>

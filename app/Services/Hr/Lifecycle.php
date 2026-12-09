@@ -108,8 +108,8 @@ final class Lifecycle
     {
         abort_unless($checklist->status === 'open', 422);
 
-        DB::transaction(function () use ($checklist) {
-            $checklist->forceFill(['status' => 'done', 'completed_at' => now()])->save();
+        DB::transaction(function () use ($checklist, $actorId) {
+            $checklist->forceFill(['status' => 'done', 'completed_at' => now(), 'finished_by' => $actorId])->save();
 
             if ($checklist->process === 'offboarding') {
                 $employee = $checklist->employee;

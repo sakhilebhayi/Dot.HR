@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_day
  * @property string|null $reason
  * @property Carbon|null $completed_at
+ * @property int|null $finished_by
  * @property-read Employee $employee
  * @property-read Collection<int, LifecycleTask> $tasks
  */
@@ -40,6 +41,12 @@ class LifecycleChecklist extends Model
         'retrenchment' => 'Operational requirements',
         'other' => 'Other',
     ];
+
+    protected static function booted(): void
+    {
+        // A checklist started from an InfoDot process step: finishing or cancelling it closes the step there.
+        static::updated(fn (self $checklist) => $checklist->wasChanged('status') ? InfoDotWork::reportFor($checklist->id) : null);
+    }
 
     protected function casts(): array
     {

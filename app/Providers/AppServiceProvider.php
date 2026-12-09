@@ -12,8 +12,10 @@ use App\Observers\LeaveRequestObserver;
 use App\Observers\LeaveTypeObserver;
 use App\Observers\PositionObserver;
 use App\Services\Hr\LeaveCalendar;
+use App\Services\InfoDot\HrWorkReceiver;
 use App\Services\Notify\ForwardNoticesToNotify;
 use App\Support\EssentialCron;
+use Dot\Connect\Contracts\WorkReceiver;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -33,6 +35,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // Not a singleton: it reads config/hr.php each time, so weekend and holiday changes apply at once.
         $this->app->bind(LeaveCalendar::class, fn () => LeaveCalendar::fromConfig());
+
+        // Work contract 0.4.1: a process step in InfoDot starts an onboarding or offboarding checklist here.
+        $this->app->bind(WorkReceiver::class, HrWorkReceiver::class);
     }
 
     /**
