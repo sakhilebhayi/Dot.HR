@@ -138,4 +138,34 @@ class ReportActivityToInfoDotTest extends TestCase
         $this->hubDown = true;
         $this->artisan('hr:report-activity')->expectsOutputToContain('1 not reached')->assertSuccessful();
     }
+
+    public function test_each_report_carries_figures_kinds_dates_and_who_is_on_leave(): void
+    {
+        $team = $this->company();
+        $thandi = $this->employee($team, 'Thandi', 'Nkosi');
+        $sipho = $this->employee($team, 'Sipho', 'Dlamini');
+        $lerato = $this->employee($team, 'Lerato', 'Mokoena');
+        $thandi->forceFill(['infodot_user_uuid' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'])->saveQuietly();
+
+        LeaveRequest::withoutTeamScope(fn () => LeaveRequest::factory()->create(['team_id' => $team->id, 'employee_id' => $thandi->id, 'status' => 'approved', 'start_date' => '2026-12-08', 'end_date' => '2026-12-14']));
+        LeaveRequest::withoutTeamScope(fn () => LeaveRequest::factory()->create(['team_id' => $team->id, 'employee_id' => $sipho->id, 'status' => 'approved', 'start_date' => '2026-12-09', 'end_date' => '2026-12-11']));
+        LeaveRequest::withoutTeamScope(fn () => LeaveRequest::factory()->create(['team_id' => $team->id, 'employee_id' => $lerato->id, 'status' => 'approved', 'start_date' => '2026-12-20', 'end_date' => '2026-12-22']));
+        LeaveRequest::withoutTeamScope(fn () => LeaveRequest::factory()->create(['team_id' => $team->id, 'employee_id' => $lerato->id, 'start_date' => '2026-12-28', 'end_date' => '2026-12-29']));
+        $this->checklist($sipho, 'onboarding', '2026-12-08');
+        $this->certification($lerato, 'Forklift licence', '2026-12-31');
+
+        $this->artisan('hr:report-activity')->assertSuccessful();
+        $report = $this->reports[0];
+
+        // Only staff linked to an InfoDot account are named; Sipho is on leave but has no InfoDot account.
+        $this->assertSame([['person' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'until' => '2026-12-14']], $report['away']);
+
+        $figures = collect($report['summary'])->mapWithKeys(fn ($f) => [$f['label'] => [$f['count'], $f['audience']]])->all();
+        $this->assertSame(['People' => [3, 'approvers'], 'On leave today' => [2, 'approvers'], 'Leave waiting' => [1, 'approvers'], 'Certificates to renew' => [1, 'approvers']], $figures);
+
+        $items = collect($report['items'])->keyBy('title');
+        $this->assertSame(['approval', '2026-12-28'], [$items['Leave for Lerato Mokoena, 28 Dec to 29 Dec']['kind'], $items['Leave for Lerato Mokoena, 28 Dec to 29 Dec']['due']]);
+        $this->assertSame(['overdue', '2026-12-08'], [$items['Onboarding for Sipho Dlamini']['kind'], $items['Onboarding for Sipho Dlamini']['due']]);
+        $this->assertSame(['due_soon', '2026-12-31'], [$items['Forklift licence for Lerato Mokoena']['kind'], $items['Forklift licence for Lerato Mokoena']['due']]);
+    }
 }
