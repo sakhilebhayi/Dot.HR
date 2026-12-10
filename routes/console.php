@@ -28,5 +28,8 @@ Schedule::command('hr:publish-metrics')->dailyAt('02:10')->timezone('UTC')->with
 Schedule::command('hr:certification-reminders')->dailyAt('06:30')->withoutOverlapping();
 Schedule::command('hr:engagement-reminders')->dailyAt('06:35')->withoutOverlapping();
 
+// Business workspace W4: each linked company's waiting HR work goes to its InfoDot workspace (nothing while Dot Connect is off).
+Schedule::command('hr:report-activity')->hourlyAt(10)->withoutOverlapping()->onOneServer();
+
 // Proves the scheduler is alive; /ready fails when this has not run for 15 minutes (R-32 Phase 8).
 Schedule::command('hr:heartbeat')->everyFiveMinutes();

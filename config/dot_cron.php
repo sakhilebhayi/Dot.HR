@@ -18,5 +18,8 @@ return [
     'essential' => [
         'hr:certification-reminders',
         'hr:engagement-reminders',
+        // Business workspace W4: feeds the company's activity and notifications centre on InfoDot (owner decision 2026-12-10, as for
+        // Dot.Tasks). Remove this line to pause it with the other jobs.
+        'hr:report-activity',
     ],
 ];
