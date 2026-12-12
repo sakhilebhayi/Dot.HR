@@ -12,9 +12,11 @@ use App\Observers\LeaveRequestObserver;
 use App\Observers\LeaveTypeObserver;
 use App\Observers\PositionObserver;
 use App\Services\Hr\LeaveCalendar;
+use App\Services\InfoDot\HrSummary;
 use App\Services\InfoDot\HrWorkReceiver;
 use App\Services\Notify\ForwardNoticesToNotify;
 use App\Support\EssentialCron;
+use Dot\Connect\Contracts\SummaryProvider;
 use Dot\Connect\Contracts\WorkReceiver;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -38,6 +40,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Work contract 0.4.1: a process step in InfoDot starts an onboarding or offboarding checklist here.
         $this->app->bind(WorkReceiver::class, HrWorkReceiver::class);
+        $this->app->bind(SummaryProvider::class, HrSummary::class);
     }
 
     /**
