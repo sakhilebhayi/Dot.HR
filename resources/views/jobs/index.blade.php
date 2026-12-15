@@ -12,7 +12,7 @@
     <form method="GET" action="{{ route('jobs.index') }}" class="dot-card dot-card--pad" style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;" id="job-search">
         <div>
             <label for="q">Role, skill or place</label>
-            <input id="q" name="q" class="dot-input" maxlength="80" value="{{ $filters['q'] ?? '' }}" placeholder="Bookkeeper, Pastel, Mahikeng">
+            <input id="q" name="q" type="search" class="dsr-filter" maxlength="80" value="{{ $filters['q'] ?? '' }}" placeholder="Bookkeeper, Pastel, Mahikeng">
         </div>
         <div>
             <label for="type">Kind of work</label>
