@@ -84,6 +84,36 @@ class DotUiHeaderTest extends TestCase
 
     // ── The header search is the shared pill, on every page type; the in-page filters are separate ─────
 
+    /**
+     * Owner, 2026-12-15: every search box looks like the header's search pill. Since dot-ui 0.7.0 the in-page filter
+     * (employees, candidates, the job board's role search) is that pill without the arrow, and no view writes a search
+     * input that is not it.
+     */
+    public function test_every_in_page_search_box_is_the_header_pill(): void
+    {
+        $this->assertStringStartsWith('0.7.', (string) file(base_path('dot-ui/VERSION'))[1]);
+
+        $css = (string) file_get_contents(public_path('dot-ui/css/dot-search.css'));
+        $this->assertMatchesRegularExpression('/\.dsr-filter\s*\{[^}]*height:\s*var\(--dsr-h\)[^}]*border-radius:\s*var\(--dsr-radius\)/s', $css);
+
+        $plain = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(resource_path('views'))) as $file) {
+            $path = $file->getPathname();
+            if (! str_ends_with($path, '.blade.php') || str_contains($path, '/components/dot/')) {
+                continue;
+            }
+            preg_match_all('/<input\b[^>]*>/s', (string) file_get_contents($path), $inputs);
+            foreach ($inputs[0] as $input) {
+                if (str_contains($input, 'type="search"') && ! str_contains($input, 'dsr-filter')) {
+                    $plain[] = $file->getFilename();
+                }
+            }
+        }
+        $this->assertSame([], $plain, 'a search box that is not the pill: use <x-dot.filter-search>, <x-dot.search> or the dsr-filter class');
+
+        $this->get(route('jobs.index'))->assertOk()->assertSee('id="q" name="q" type="search" class="dsr-filter"', false);
+    }
+
     public function test_the_header_search_pill_is_on_every_workspace_page_and_is_not_the_in_page_filter(): void
     {
         $this->fakeInfoDot([self::url(self::ACME) => Http::response(self::body(self::ACME))]);
