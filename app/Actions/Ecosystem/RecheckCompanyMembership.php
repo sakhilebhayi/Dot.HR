@@ -83,8 +83,13 @@ class RecheckCompanyMembership
             }
 
             if ($answer['state'] === CompanyMembership::MEMBER && $team->user_id !== $user->id) {
-                $role = SyncTeamsFromInfoDot::localRole((string) $answer['role']);
+                $role = SyncTeamsFromInfoDot::localRole((string) $answer['role'], $answer['infodot_role']);
                 $current = DB::table('team_user')->where('team_id', $team->id)->where('user_id', $user->id)->value('role');
+
+                // An answer without the exact role cannot tell a manager from a member, so it never turns a member into a manager.
+                if ($role === 'editor' && $current === 'viewer' && blank($answer['infodot_role'])) {
+                    $role = 'viewer';
+                }
 
                 if ($current !== $role) {
                     $team->users()->updateExistingPivot($user->id, ['role' => $role]);

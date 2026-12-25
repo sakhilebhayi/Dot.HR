@@ -148,7 +148,7 @@ class SyncTeamsFromInfoDot
             return; // the local owner needs no membership row
         }
 
-        $localRole = self::localRole($role);
+        $localRole = self::localRole($role, is_string($info['infodot_role'] ?? null) ? $info['infodot_role'] : null);
 
         if ($user->belongsToTeam($team)) {
             $current = $record ? DB::table('team_user')->where('team_id', $team->id)->where('user_id', $user->id)->value('role') : null;
@@ -189,10 +189,20 @@ class SyncTeamsFromInfoDot
         }
     }
 
-    /** InfoDot's company role as this app's team role (owner and admin are admin here). */
-    public static function localRole(string $infodotRole): string
+    /**
+     * InfoDot's company role as this app's team role (owner and admin are admin here).
+     *
+     * InfoDot sends two words: `role`, which older platforms understand and which says "editor" for a manager and a member alike, and
+     * `infodot_role`, the exact one. The exact one decides when it is there: a manager is a manager here, a member sees only their own
+     * record. It can lower what `role` says, never raise it. Without it, `role` decides as before.
+     */
+    public static function localRole(string $role, ?string $infodotRole = null): string
     {
-        $wanted = in_array($infodotRole, ['owner', 'admin'], true) ? 'admin' : ($infodotRole === 'editor' ? 'editor' : 'viewer');
+        $wanted = match (true) {
+            in_array($role, ['owner', 'admin'], true) => 'admin',
+            $role === 'editor' => in_array($infodotRole, [null, '', 'manager'], true) ? 'editor' : 'viewer',
+            default => 'viewer',
+        };
 
         return Jetstream::findRole($wanted) ? $wanted : 'editor';
     }
