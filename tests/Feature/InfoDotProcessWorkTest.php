@@ -80,7 +80,7 @@ class InfoDotProcessWorkTest extends TestCase
             'contract' => 1, 'platform' => 'hr',
             'person' => ['uuid' => $uuid, 'status' => 'active', 'name' => $name, 'email' => Str::lower($name).'@example.test', 'email_verified' => true],
             'active_company_uuid' => self::COMPANY,
-            'companies' => [['uuid' => self::COMPANY, 'name' => 'Northwind', 'personal' => false, 'role' => $role, 'infodot_role' => $role === 'editor' ? 'member' : $role,
+            'companies' => [['uuid' => self::COMPANY, 'name' => 'Northwind', 'personal' => false, 'role' => $role, 'infodot_role' => $role === 'editor' ? 'manager' : $role,
                 'access' => ['allowed' => true, 'reason' => null]]],
         ];
     }

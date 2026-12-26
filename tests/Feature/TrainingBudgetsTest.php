@@ -67,6 +67,7 @@ class TrainingBudgetsTest extends TestCase
 
     public function test_budgets_count_only_what_the_business_pays_booked_and_spent_apart(): void
     {
+        $this->travelTo(now()->startOfYear()->addMonths(5)); // training is booked days ahead: in late December that is next year's budget
         $t = $this->team();
         $this->actingAs($t->supervisor)->post(route('training.budgets.store'), ['starts_on' => now()->startOfYear()->toDateString(), 'ends_on' => now()->endOfYear()->toDateString(), 'amount' => '10000', 'currency' => 'ZAR'])->assertForbidden();
         $this->actingAs($t->owner)->post(route('training.budgets.store'), ['starts_on' => now()->startOfYear()->toDateString(), 'ends_on' => now()->endOfYear()->toDateString(), 'amount' => '10000', 'currency' => 'ZAR'])->assertRedirect();
