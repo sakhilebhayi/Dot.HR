@@ -111,7 +111,7 @@ class ConnectBusinessContextTest extends TestCase
     private function company(string $uuid, string $name, string $role, bool $allowed = true, bool $personal = false): array
     {
         return [
-            'uuid' => $uuid, 'name' => $name, 'personal' => $personal, 'role' => $role, 'infodot_role' => $role === 'editor' ? 'member' : $role,
+            'uuid' => $uuid, 'name' => $name, 'personal' => $personal, 'role' => $role, 'infodot_role' => $role === 'editor' ? 'manager' : $role,
             'access' => ['allowed' => $allowed, 'reason' => $allowed ? null : 'not_activated'],
         ];
     }
