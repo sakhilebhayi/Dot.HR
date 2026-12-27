@@ -263,15 +263,6 @@ table { border-collapse: collapse; }
     --dsr-text-2: var(--rg-muted);
     --dsr-text-3: var(--rg-muted);
     --dsr-radius-panel: 10px;
-    --dsr-filter-h: 38px;
-    --dsr-filter-radius: 8px;
-    --dsr-filter-bg: var(--rg-ground);
-    --dsr-filter-ink: var(--rg-ink);
-    --dsr-filter-placeholder: var(--rg-muted);
-    --dsr-filter-border: var(--rg-border);
-    --dsr-filter-border-hover: var(--rg-muted);
-    --dsr-filter-border-focus: var(--rg-accent);
-    --dsr-focus-ring: var(--rg-accent);
 
     --dh-bg: var(--rg-ground);
     --dh-ink: var(--rg-ink);
