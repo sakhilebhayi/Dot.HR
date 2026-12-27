@@ -17,7 +17,7 @@ use Illuminate\Support\Collection;
 final class TrainingBudgets
 {
     /**
-     * @return Collection<int, array{budget: TrainingBudget, booked: float, spent: float, left: float, uncosted: int<0, max>}>
+     * @return Collection<int, array{budget: TrainingBudget, booked: float, spent: float, left: float, uncosted: int}>
      */
     public function overview(): Collection
     {

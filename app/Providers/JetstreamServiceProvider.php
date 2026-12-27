@@ -61,6 +61,6 @@ class JetstreamServiceProvider extends ServiceProvider
 
         Jetstream::role('viewer', 'Member', [
             'read',
-        ])->description('Sees only their own employee record and leave, once linked to it, and can request leave. Everyone InfoDot lists without an admin or editor role lands here.');
+        ])->description('Sees only their own employee record and leave, once linked to it, and can request leave. Every ordinary member in InfoDot lands here.');
     }
 }
