@@ -26,7 +26,7 @@ class CompanyMembership
     private const ANSWER_SECONDS = 60;
 
     /**
-     * @return array{state: string, role: string|null}
+     * @return array{state: string, role: string|null, infodot_role: string|null}
      */
     public function of(string $companyUuid, string $personUuid): array
     {
@@ -35,7 +35,7 @@ class CompanyMembership
         try {
             $cached = Cache::get($key);
             if (is_array($cached) && in_array($cached['state'] ?? null, [self::MEMBER, self::NOT_MEMBER, self::UNKNOWN], true)) {
-                return ['state' => $cached['state'], 'role' => is_string($cached['role'] ?? null) ? $cached['role'] : null];
+                return ['state' => $cached['state'], 'role' => is_string($cached['role'] ?? null) ? $cached['role'] : null, 'infodot_role' => is_string($cached['infodot_role'] ?? null) ? $cached['infodot_role'] : null];
             }
         } catch (Throwable) {
             // No cache: ask.
@@ -86,7 +86,7 @@ class CompanyMembership
     }
 
     /**
-     * @return array{state: string, role: string|null}
+     * @return array{state: string, role: string|null, infodot_role: string|null}
      */
     private function ask(string $companyUuid, string $personUuid): array
     {
@@ -115,23 +115,23 @@ class CompanyMembership
         }
 
         if ($body['member'] === null) {
-            return ['state' => self::NOT_MEMBER, 'role' => null];
+            return ['state' => self::NOT_MEMBER, 'role' => null, 'infodot_role' => null];
         }
 
         if (! is_array($body['member']) || ! is_string($body['member']['role'] ?? null)) {
             return $this->unknown('unexpected body');
         }
 
-        return ['state' => self::MEMBER, 'role' => $body['member']['role']];
+        return ['state' => self::MEMBER, 'role' => $body['member']['role'], 'infodot_role' => is_string($body['member']['infodot_role'] ?? null) ? $body['member']['infodot_role'] : null];
     }
 
     /**
-     * @return array{state: string, role: null}
+     * @return array{state: string, role: null, infodot_role: null}
      */
     private function unknown(string $why): array
     {
         Log::info('InfoDot membership check gave no answer; access is left as it is.', ['platform' => $this->platform(), 'reason' => $why]);
 
-        return ['state' => self::UNKNOWN, 'role' => null];
+        return ['state' => self::UNKNOWN, 'role' => null, 'infodot_role' => null];
     }
 }
