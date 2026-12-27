@@ -30,7 +30,7 @@ class NotificationController extends Controller
             // Email for HR events goes through Dot.Notify; an administrator sees plainly whether it can.
             'emailStatus' => $access?->isAdmin() ? match (true) {
                 ! $notify->enabled() => 'off: Dot.HR is not connected to Dot.Notify yet',
-                $team === null || blank($team->infodot_team_uuid) => 'off for this workspace: it is not an InfoDot company',
+                blank($team->infodot_team_uuid) => 'off for this workspace: it is not an InfoDot company',
                 default => 'on: sent through Dot.Notify for the events your business has switched on there',
             } : null,
         ]);
