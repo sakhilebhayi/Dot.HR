@@ -1,17 +1,17 @@
-_Last updated: 1 December 2026_
+_Last updated: 29 December 2026_
 
-This Privacy Policy explains how **BluePin Inc** ("BluePin", "we", "us", "our"), the company responsible for Dot.HR, collects, uses, stores and shares personal information when you use Dot.HR and the wider Dot Ecosystem it connects to. It is written to align with South Africa's **Protection of Personal Information Act 4 of 2013 ("POPIA")**.
+This Privacy Policy explains how **BluePin Media, trading as BluPin Inc** ("BluPin", "we", "us", "our"), the company responsible for Dot.HR, collects, uses, stores and shares personal information when you use Dot.HR and the wider Dot Ecosystem it connects to. It is written to align with South Africa's **Protection of Personal Information Act 4 of 2013 ("POPIA")**.
 
 ## 1. Who we are
 
-BluePin Inc runs Dot.HR. Our Information Officer can be reached at [privacy@infodot.co.za](mailto:privacy@infodot.co.za) for any question, request or concern about your personal information.
+BluePin Media runs Dot.HR. Our Information Officer can be reached at [privacy@infodot.co.za](mailto:privacy@infodot.co.za) for any question, request or concern about your personal information.
 
 ## 2. Who is responsible for what
 
 Dot.HR holds two kinds of personal information, and the responsible party differs:
 
-- **Employment records.** When a business uses Dot.HR to run its people's records (employees and contractors), **that business is the responsible party** for what it records about its people. BluePin is its **operator**: we process those records only to run Dot.HR for the business, on its instructions, and never for our own purposes. If you have a question about your own employment record, ask your employer first; we will help them answer it.
-- **Your own account, career profile and job applications.** For these, **BluePin is the responsible party**.
+- **Employment records.** When a business uses Dot.HR to run its people's records (employees and contractors), **that business is the responsible party** for what it records about its people. BluPin is its **operator**: we process those records only to run Dot.HR for the business, on its instructions, and never for our own purposes. If you have a question about your own employment record, ask your employer first; we will help them answer it.
+- **Your own account, career profile and job applications.** For these, **BluPin is the responsible party**.
 
 ## 3. What we collect
 
@@ -55,7 +55,7 @@ Every view and change of an employment record is written to an audit trail.
 
 ## 6. Other Dot platforms
 
-Dot.HR is part of the Dot Ecosystem, and some information is exchanged with other Dot platforms run by BluePin:
+Dot.HR is part of the Dot Ecosystem, and some information is exchanged with other Dot platforms run by BluPin:
 
 - **InfoDot** signs you in. It tells us which businesses you belong to and in what role, and confirms that a business holds Dot.HR. When Dot.HR asks InfoDot whether you are still part of a business, only an identifier for you and for the business is sent.
 - **Dot.Notify** sends Dot.HR's emails if your business has turned them on. It receives your email address, your business's name, a short title and a link. Emails about grievances, disciplinary matters, improvement plans or someone leaving carry a neutral title only; the details stay behind the sign-in.
