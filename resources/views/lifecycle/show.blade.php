@@ -16,8 +16,11 @@
     @if ($fromInfoDot)
         <p class="dot-note" style="margin:-8px 0 16px;">
             Started from a business process in InfoDot{{ $fromInfoDot->context ? ': '.$fromInfoDot->context : '' }}. Finishing it here ticks the step there, and cancelling it hands the step back.
+            @if ($help = $fromInfoDot->stepHelpUrl())
+                <a href="{{ $help }}" target="_blank" rel="noopener">Help with this step</a>{{ $fromInfoDot->link ? ' or' : '' }}
+            @endif
             @if ($fromInfoDot->link)
-                <a href="{{ $fromInfoDot->link }}" rel="noopener">Open the process run</a>
+                <a href="{{ $fromInfoDot->link }}" rel="noopener">{{ $help ? 'open the process run' : 'Open the process run' }}</a>
             @endif
         </p>
     @endif

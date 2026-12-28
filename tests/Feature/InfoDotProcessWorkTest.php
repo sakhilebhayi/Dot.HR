@@ -206,6 +206,22 @@ class InfoDotProcessWorkTest extends TestCase
 
         $this->actingAs($this->owner)->get(route('lifecycle.show', $this->checklist()))->assertOk()
             ->assertSee('Started from a business process in InfoDot: Taking on staff (step 2).')
-            ->assertSee('https://infodot.test/business/x/processes/runs/1#step-2', false);
+            ->assertSee('https://infodot.test/business/x/processes/runs/1#step-2', false)->assertSee('Help with this step')->assertSee($this->help(), false);
+    }
+
+    public function test_only_a_step_from_infodot_has_help(): void
+    {
+        $this->send()->assertCreated();
+        $work = InfoDotWork::where('source', $this->source)->firstOrFail();
+        $this->assertSame($this->help(), $work->stepHelpUrl());
+
+        foreach ([['link' => null], ['link' => 'http://infodot.test/x'], ['link' => 'javascript:alert(1)'], ['source' => 'brain:action:'.Str::uuid()]] as $change) {
+            $this->assertNull((clone $work)->forceFill($change)->stepHelpUrl());
+        }
+    }
+
+    private function help(): string
+    {
+        return 'https://infodot.test/steps/'.Str::afterLast($this->source, ':').'/help';
     }
 }
