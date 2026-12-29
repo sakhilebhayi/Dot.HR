@@ -93,10 +93,10 @@ return new class extends Migration
             $table->foreignId('reviewer_id')->constrained('users')->cascadeOnDelete();
             // self | reviewer | shared | acknowledged
             $table->string('status', 14)->default('self');
-            $table->text('self_assessment')->nullable();
+            $table->mediumText('self_assessment')->nullable();
             $table->boolean('self_skipped')->default(false);
-            $table->text('feedback')->nullable();
-            $table->text('response')->nullable();
+            $table->mediumText('feedback')->nullable();
+            $table->mediumText('response')->nullable();
             $table->timestamp('self_done_at')->nullable();
             $table->timestamp('shared_at')->nullable();
             $table->timestamp('acknowledged_at')->nullable();

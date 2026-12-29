@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -17,7 +18,9 @@ return new class extends Migration
     {
         if (! Schema::hasColumn('employees', 'infodot_user_uuid')) {
             Schema::table('employees', function (Blueprint $table) {
-                $table->string('infodot_user_uuid', 64)->nullable()->index();
+                // InfoDot's own id is compared letter for letter, as on SQLite.
+                $table->string('infodot_user_uuid', 64)->nullable()->index()
+                    ->collation(in_array(DB::getDriverName(), ['mysql', 'mariadb'], true) ? 'utf8mb4_bin' : null);
             });
         }
     }

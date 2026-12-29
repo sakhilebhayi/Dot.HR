@@ -4,6 +4,7 @@ namespace App\Actions\Hr;
 
 use App\Models\Employee;
 use App\Models\User;
+use App\Support\TakeTurns;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -19,14 +20,16 @@ class LinkEmployeeToUser
             throw ValidationException::withMessages(['user_id' => 'That person is not a member of this team.']);
         }
 
-        $taken = Employee::withoutTeamScope(fn () => Employee::where('team_id', $employee->team_id)
-            ->where('user_id', $user->id)->where('id', '!=', $employee->id)->exists());
+        TakeTurns::inBusiness($employee->team_id, function () use ($employee, $user) {
+            $taken = Employee::withoutTeamScope(fn () => Employee::where('team_id', $employee->team_id)
+                ->where('user_id', $user->id)->where('id', '!=', $employee->id)->exists());
 
-        if ($taken) {
-            throw ValidationException::withMessages(['user_id' => 'That account is already linked to another employee in this team.']);
-        }
+            if ($taken) {
+                throw ValidationException::withMessages(['user_id' => 'That account is already linked to another employee in this team.']);
+            }
 
-        $employee->forceFill(['user_id' => $user->id])->save();
+            $employee->forceFill(['user_id' => $user->id])->save();
+        }, $employee);
         $user->forgetHrEmployee();
 
         return $employee;

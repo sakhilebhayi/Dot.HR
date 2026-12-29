@@ -10,6 +10,7 @@ use App\Services\Hr\Audit;
 use App\Services\Hr\Readiness;
 use App\Support\Hr\HrAccess;
 use App\Support\Hr\LocalTime;
+use App\Support\TakeTurns;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -91,9 +92,11 @@ class CertificationController extends Controller
         $data = $request->validate(['name' => ['required', 'string', 'max:140']]);
 
         $name = trim($data['name']);
-        $requirement = PositionRequirement::query()->where('position_id', $position->id)->where('name', $name)->first()
-            ?? new PositionRequirement;
-        $requirement->forceFill(['team_id' => $access->team()->id, 'position_id' => $position->id, 'name' => $name])->save();
+        TakeTurns::on($position, function () use ($access, $position, $name) {
+            $requirement = PositionRequirement::query()->where('position_id', $position->id)->where('name', $name)->first()
+                ?? new PositionRequirement;
+            $requirement->forceFill(['team_id' => $access->team()->id, 'position_id' => $position->id, 'name' => $name])->save();
+        });
 
         return back()->with('status', $position->title.' now requires '.$name.'.');
     }

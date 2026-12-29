@@ -2,7 +2,9 @@
 
 use App\Support\Hr\SensitiveDataProtector;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Encrypts existing employee email/phone and leave reasons in place, fills the email
@@ -10,8 +12,8 @@ use Illuminate\Support\Facades\DB;
  *   - one active employee per (team, email_hash)
  *   - one active employee per (team, linked user)
  * Both are partial indexes (active rows only) so a soft-deleted record never blocks a
- * new one; partial unique indexes exist on PostgreSQL and SQLite. Other engines keep
- * the application-level checks only.
+ * new one; partial unique indexes exist on PostgreSQL and SQLite. MariaDB has none: there
+ * a column of its own holds the value while the record is active, and that one is unique.
  *
  * Idempotent: re-running changes nothing (see SensitiveDataProtector).
  */
@@ -40,10 +42,29 @@ return new class extends Migration
             DB::statement('CREATE UNIQUE INDEX employees_team_email_hash_unique ON employees (team_id, email_hash) WHERE email_hash IS NOT NULL AND deleted_at IS NULL');
             DB::statement('CREATE UNIQUE INDEX employees_team_user_unique ON employees (team_id, user_id) WHERE user_id IS NOT NULL AND deleted_at IS NULL');
         }
+
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            Schema::table('employees', function (Blueprint $table) {
+                $table->string('active_email_hash', 64)->virtualAs('if(deleted_at is null, email_hash, null)')->invisible();
+                $table->unsignedBigInteger('active_user_id')->virtualAs('if(deleted_at is null, user_id, null)')->invisible();
+                $table->unique(['active_email_hash', 'team_id'], 'employees_team_email_hash_unique');
+                $table->unique(['active_user_id', 'team_id'], 'employees_team_user_unique');
+            });
+        }
     }
 
     public function down(): void
     {
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            Schema::table('employees', function (Blueprint $table) {
+                $table->dropUnique('employees_team_email_hash_unique');
+                $table->dropUnique('employees_team_user_unique');
+                $table->dropColumn(['active_email_hash', 'active_user_id']);
+            });
+
+            return;
+        }
+
         DB::statement('DROP INDEX IF EXISTS employees_team_email_hash_unique');
         DB::statement('DROP INDEX IF EXISTS employees_team_user_unique');
     }

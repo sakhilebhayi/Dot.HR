@@ -20,7 +20,7 @@ class ErasePersonCommand extends Command
 
     public function handle(ErasePerson $erase): int
     {
-        $user = User::query()->whereRaw('lower(email) = ?', [mb_strtolower(trim((string) $this->argument('email')))])->first();
+        $user = User::whoHasTheAddress((string) $this->argument('email'));
 
         if ($user === null) {
             $this->error('No account has that email address.');

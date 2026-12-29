@@ -13,6 +13,7 @@ use App\Models\TrainingRecord;
 use App\Models\User;
 use App\Notifications\LifecycleNotification;
 use App\Support\Hr\LocalTime;
+use App\Support\TakeTurns;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -53,6 +54,11 @@ final class LearningPaths
     /** @param array<string, mixed> $data */
     public function saveStep(LearningPath $path, array $data, ?LearningPathStep $step = null): LearningPathStep
     {
+        return TakeTurns::on($path, fn () => $this->saveStepNow($path, $data, $step));
+    }
+
+    private function saveStepNow(LearningPath $path, array $data, ?LearningPathStep $step = null): LearningPathStep
+    {
         if (filled($data['competency_id'] ?? null) && ! Competency::query()->live()->whereKey($data['competency_id'])->exists()) {
             throw ValidationException::withMessages(['competency_id' => 'That competency is not in use here.']);
         }
@@ -78,6 +84,11 @@ final class LearningPaths
     }
 
     public function moveStep(LearningPathStep $step, string $direction): void
+    {
+        TakeTurns::on($step->path()->firstOrFail(), fn () => $this->moveStepNow($step, $direction));
+    }
+
+    private function moveStepNow(LearningPathStep $step, string $direction): void
     {
         $siblings = LearningPathStep::query()->where('learning_path_id', $step->learning_path_id)->whereNull('retired_at')->orderBy('position')->orderBy('id')->get()->values();
         $i = $siblings->search(fn (LearningPathStep $s) => $s->id === $step->id);
@@ -108,6 +119,11 @@ final class LearningPaths
 
     /** Put a person on a path. Someone who dropped it starts again; someone who finished it stays finished. */
     public function enrol(LearningPath $path, Employee $employee, User $by): LearningPathEnrolment
+    {
+        return TakeTurns::on($employee, fn () => $this->enrolNow($path, $employee, $by));
+    }
+
+    private function enrolNow(LearningPath $path, Employee $employee, User $by): LearningPathEnrolment
     {
         if ($path->retired_at !== null || $path->team_id !== $employee->team_id) {
             throw ValidationException::withMessages(['path' => 'That path is not in use here.']);
@@ -154,6 +170,11 @@ final class LearningPaths
 
     public function drop(LearningPathEnrolment $enrolment): void
     {
+        TakeTurns::fresh($enrolment, fn () => $this->dropNow($enrolment));
+    }
+
+    private function dropNow(LearningPathEnrolment $enrolment): void
+    {
         abort_unless($enrolment->isActive(), 422, 'Only a path in progress can be stopped.');
         $enrolment->forceFill(['dropped_at' => now()])->save();
         Audit::record('learning_path.dropped', $enrolment, ['dropped_at'], [], $enrolment->team_id);
@@ -161,6 +182,11 @@ final class LearningPaths
 
     /** Mark a session, reading or practice step done. Courses are done through their training record. */
     public function markDone(LearningPathEnrolment $enrolment, LearningPathStep $step, User $by, ?Carbon $on = null): LearningPathProgress
+    {
+        return TakeTurns::fresh($enrolment, fn () => $this->markDoneNow($enrolment, $step, $by, $on));
+    }
+
+    private function markDoneNow(LearningPathEnrolment $enrolment, LearningPathStep $step, User $by, ?Carbon $on = null): LearningPathProgress
     {
         $this->checkStep($enrolment, $step);
         if ($step->isCourse()) {
@@ -177,6 +203,11 @@ final class LearningPaths
 
     /** Undo a step marked done by mistake. The person may undo only their own marks. */
     public function undo(LearningPathEnrolment $enrolment, LearningPathStep $step, User $by, bool $asHr): void
+    {
+        TakeTurns::fresh($enrolment, fn () => $this->undoNow($enrolment, $step, $by, $asHr));
+    }
+
+    private function undoNow(LearningPathEnrolment $enrolment, LearningPathStep $step, User $by, bool $asHr): void
     {
         $this->checkStep($enrolment, $step, allowFinished: true);
         $row = LearningPathProgress::query()->where('learning_path_enrolment_id', $enrolment->id)->where('learning_path_step_id', $step->id)->first();
@@ -217,11 +248,17 @@ final class LearningPaths
     {
         LearningPathProgress::query()->where('training_record_id', $record->id)->whereNull('done_on')->get()
             ->each(function (LearningPathProgress $row) use ($record, $by) {
-                $row->forceFill(['done_on' => $record->completed_on?->toDateString() ?? LocalTime::today()->toDateString(), 'confirmed_by' => $by->id])->save();
-                Audit::record('learning_path.step_done', $row, ['done_on'], ['training_record_id' => $record->id], $row->team_id);
-                if ($enrolment = LearningPathEnrolment::query()->with('path')->find($row->learning_path_enrolment_id)) {
-                    $this->settle($enrolment);
-                }
+                $enrolment = LearningPathEnrolment::query()->with('path')->find($row->learning_path_enrolment_id);
+                TakeTurns::on($enrolment ?? $row, function () use ($row, $record, $by, $enrolment) {
+                    if ($row->refresh()->done_on !== null) {
+                        return;
+                    }
+                    $row->forceFill(['done_on' => $record->completed_on?->toDateString() ?? LocalTime::today()->toDateString(), 'confirmed_by' => $by->id])->save();
+                    Audit::record('learning_path.step_done', $row, ['done_on'], ['training_record_id' => $record->id], $row->team_id);
+                    if ($enrolment !== null) {
+                        $this->settle($enrolment);
+                    }
+                });
             });
     }
 
@@ -280,6 +317,11 @@ final class LearningPaths
 
     private function course(LearningPathEnrolment $enrolment, LearningPathStep $step, string $status, User $by, ?string $startsOn = null): TrainingRecord
     {
+        return TakeTurns::fresh($enrolment, fn () => $this->courseNow($enrolment, $step, $status, $by, $startsOn));
+    }
+
+    private function courseNow(LearningPathEnrolment $enrolment, LearningPathStep $step, string $status, User $by, ?string $startsOn = null): TrainingRecord
+    {
         $this->checkStep($enrolment, $step);
         if (! $step->isCourse()) {
             throw ValidationException::withMessages(['step' => 'Only a course is booked as training.']);
@@ -308,6 +350,11 @@ final class LearningPaths
 
     /** Finish the path when every live step is done; tell whoever put the person on it. */
     private function settle(LearningPathEnrolment $enrolment): void
+    {
+        TakeTurns::fresh($enrolment, fn () => $this->settleNow($enrolment));
+    }
+
+    private function settleNow(LearningPathEnrolment $enrolment): void
     {
         if (! $enrolment->isActive()) {
             return;

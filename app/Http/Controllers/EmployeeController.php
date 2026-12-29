@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Hr\Audit;
 use App\Support\Hr\EmailIndex;
 use App\Support\Hr\HrAccess;
+use App\Support\TakeTurns;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -86,14 +87,16 @@ class EmployeeController extends Controller
 
         $team = $request->user()->currentTeam;
 
-        $validated = $this->validateEmployee($request, $team->id);
-        $validated['team_id'] = $team->id;
-        $validated['created_by'] = $request->user()->id;
+        TakeTurns::inBusiness($team->id, function () use ($request, $team, $linker) {
+            $validated = $this->validateEmployee($request, $team->id);
+            $validated['team_id'] = $team->id;
+            $validated['created_by'] = $request->user()->id;
 
-        $employee = Employee::create($validated);
+            $employee = Employee::create($validated);
 
-        // If a team member already signs in with this verified email, they are this person.
-        $linker->forEmployee($employee);
+            // If a team member already signs in with this verified email, they are this person.
+            $linker->forEmployee($employee);
+        });
 
         return redirect()->route('employees.index')->with('status', 'Employee added.');
     }
@@ -164,13 +167,15 @@ class EmployeeController extends Controller
     {
         $this->authorize('update', $employee);
 
-        $validated = $this->validateEmployee($request, $employee->team_id, $employee->id);
+        TakeTurns::inBusiness($employee->team_id, function () use ($request, $employee, $linker) {
+            $validated = $this->validateEmployee($request, $employee->team_id, $employee->id);
 
-        $employee->update($validated);
+            $employee->update($validated);
 
-        if ($employee->wasChanged('email')) {
-            $linker->forEmployee($employee->fresh());
-        }
+            if ($employee->wasChanged('email')) {
+                $linker->forEmployee($employee->fresh());
+            }
+        }, $employee);
 
         return redirect()->route('employees.show', $employee)->with('status', 'Employee updated.');
     }
@@ -193,18 +198,20 @@ class EmployeeController extends Controller
             return redirect()->route('employees.show', $employee);
         }
 
-        if ($employee->email_hash !== null && $this->emailTaken($employee->team_id, $employee->email_hash, $employee->id)) {
-            throw ValidationException::withMessages(['email' => 'Another employee now uses this email address, so this record cannot be restored as it is. Change that record first.']);
-        }
+        TakeTurns::inBusiness($employee->team_id, function () use ($employee) {
+            if ($employee->email_hash !== null && $this->emailTaken($employee->team_id, $employee->email_hash, $employee->id)) {
+                throw ValidationException::withMessages(['email' => 'Another employee now uses this email address, so this record cannot be restored as it is. Change that record first.']);
+            }
 
-        // The account may have been linked to someone else while this record was away.
-        $taken = $employee->user_id !== null && Employee::where('team_id', $employee->team_id)->where('user_id', $employee->user_id)->exists();
+            // The account may have been linked to someone else while this record was away.
+            $taken = $employee->user_id !== null && Employee::where('team_id', $employee->team_id)->where('user_id', $employee->user_id)->exists();
 
-        if ($taken) {
-            $employee->forceFill(['user_id' => null])->save();
-        }
+            if ($taken) {
+                $employee->forceFill(['user_id' => null])->save();
+            }
 
-        $employee->restore();
+            $employee->restore();
+        }, $employee);
 
         return redirect()->route('employees.show', $employee)->with('status', 'Employee restored.');
     }

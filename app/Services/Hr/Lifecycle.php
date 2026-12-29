@@ -9,6 +9,7 @@ use App\Models\LifecycleTask;
 use App\Models\User;
 use App\Notifications\LifecycleNotification;
 use App\Support\Hr\LocalTime;
+use App\Support\TakeTurns;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -31,9 +32,7 @@ final class Lifecycle
             throw new RuntimeException('Unknown process.');
         }
 
-        return LifecycleChecklist::withoutTeamScope(fn () => DB::transaction(function () use ($employee, $process, $actorId, $options) {
-            Employee::query()->withTrashed()->whereKey($employee->id)->lockForUpdate()->first();
-
+        return LifecycleChecklist::withoutTeamScope(fn () => TakeTurns::on($employee, function () use ($employee, $process, $actorId, $options) {
             $open = LifecycleChecklist::query()
                 ->where('employee_id', $employee->id)
                 ->where('process', $process)
@@ -87,6 +86,14 @@ final class Lifecycle
     /** Mark a task done (or not done). The caller has already decided who may. */
     public function setDone(LifecycleTask $task, bool $done, int $actorId): void
     {
+        TakeTurns::on($task->checklist, function () use ($task, $done, $actorId) {
+            $task->refresh();
+            $this->setDoneNow($task, $done, $actorId);
+        });
+    }
+
+    private function setDoneNow(LifecycleTask $task, bool $done, int $actorId): void
+    {
         abort_unless($task->checklist->status === 'open', 422, 'This checklist is closed.');
 
         $task->forceFill([
@@ -105,6 +112,11 @@ final class Lifecycle
      * Tasks still open stay recorded as not done; nothing is ticked on anyone's behalf.
      */
     public function finish(LifecycleChecklist $checklist, int $actorId): void
+    {
+        TakeTurns::fresh($checklist, fn () => $this->finishNow($checklist, $actorId));
+    }
+
+    private function finishNow(LifecycleChecklist $checklist, int $actorId): void
     {
         abort_unless($checklist->status === 'open', 422);
 
@@ -126,6 +138,11 @@ final class Lifecycle
     }
 
     public function cancel(LifecycleChecklist $checklist): void
+    {
+        TakeTurns::fresh($checklist, fn () => $this->cancelNow($checklist));
+    }
+
+    private function cancelNow(LifecycleChecklist $checklist): void
     {
         abort_unless($checklist->status === 'open', 422);
 

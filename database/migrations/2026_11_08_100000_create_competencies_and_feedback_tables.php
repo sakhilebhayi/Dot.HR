@@ -52,10 +52,10 @@ return new class extends Migration
             $table->foreignId('employee_id')->constrained('employees')->cascadeOnDelete();
             $table->foreignId('competency_id')->constrained('competencies')->cascadeOnDelete();
             $table->unsignedTinyInteger('self_level')->nullable();
-            $table->text('self_evidence')->nullable(); // encrypted
+            $table->mediumText('self_evidence')->nullable(); // encrypted
             $table->timestamp('self_at')->nullable();
             $table->unsignedTinyInteger('agreed_level')->nullable();
-            $table->text('agreed_note')->nullable(); // encrypted
+            $table->mediumText('agreed_note')->nullable(); // encrypted
             $table->foreignId('agreed_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('agreed_at')->nullable();
             $table->timestamps();
@@ -80,9 +80,9 @@ return new class extends Migration
             $table->foreignId('team_id')->constrained('teams')->cascadeOnDelete();
             $table->foreignId('feedback_round_id')->constrained('feedback_rounds')->cascadeOnDelete();
             $table->foreignId('giver_user_id')->constrained('users')->cascadeOnDelete();
-            $table->text('keep_doing')->nullable(); // encrypted
-            $table->text('do_differently')->nullable(); // encrypted
-            $table->text('anything_else')->nullable(); // encrypted
+            $table->mediumText('keep_doing')->nullable(); // encrypted
+            $table->mediumText('do_differently')->nullable(); // encrypted
+            $table->mediumText('anything_else')->nullable(); // encrypted
             $table->timestamp('answered_at')->nullable();
             $table->timestamp('declined_at')->nullable();
             $table->timestamps();

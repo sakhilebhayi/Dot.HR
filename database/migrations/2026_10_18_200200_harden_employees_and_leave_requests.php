@@ -77,13 +77,20 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('leave_requests', function (Blueprint $table) {
+            // MariaDB keeps an index that a reference relies on, so there the reference steps aside for a moment.
+            $relied = in_array(DB::getDriverName(), ['mysql', 'mariadb'], true);
+            $relied && $table->dropForeign(['employee_id']);
             $table->dropIndex(['employee_id', 'start_date']);
+            $relied && $table->foreign('employee_id')->references('id')->on('employees')->cascadeOnDelete();
             $table->dropConstrainedForeignId('leave_type_id');
             $table->dropColumn(['half_day', 'deleted_at']);
         });
 
         Schema::table('employees', function (Blueprint $table) {
+            $relied = in_array(DB::getDriverName(), ['mysql', 'mariadb'], true);
+            $relied && $table->dropForeign(['team_id']);
             $table->dropIndex(['team_id', 'user_id']);
+            $relied && $table->foreign('team_id')->references('id')->on('teams')->cascadeOnDelete();
             $table->dropColumn(['email_hash', 'deleted_at']);
         });
     }

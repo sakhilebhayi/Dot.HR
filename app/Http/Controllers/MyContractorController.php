@@ -11,6 +11,7 @@ use App\Services\Hr\EncryptedFiles;
 use App\Services\Hr\Engagements;
 use App\Support\Hr\HrAccess;
 use App\Support\Hr\LocalTime;
+use App\Support\TakeTurns;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -63,9 +64,11 @@ class MyContractorController extends Controller
             'invoice_email' => ['nullable', 'email', 'max:190'],
         ]);
 
-        $profile = ContractorProfile::query()->where('employee_id', $me->id)->first() ?? new ContractorProfile;
-        $profile->fill($data)->forceFill(['team_id' => $me->team_id, 'employee_id' => $me->id, 'updated_by' => $request->user()->id])->save();
-        Audit::record('contractor.details_updated', $profile, Audit::changedFields($profile) ?: array_keys($data), [], $me->team_id);
+        TakeTurns::on($me, function () use ($me, $data, $request) {
+            $profile = ContractorProfile::query()->where('employee_id', $me->id)->first() ?? new ContractorProfile;
+            $profile->fill($data)->forceFill(['team_id' => $me->team_id, 'employee_id' => $me->id, 'updated_by' => $request->user()->id])->save();
+            Audit::record('contractor.details_updated', $profile, Audit::changedFields($profile) ?: array_keys($data), [], $me->team_id);
+        });
 
         return back()->with('status', 'Your business details are saved. HR sees them with your engagement.');
     }

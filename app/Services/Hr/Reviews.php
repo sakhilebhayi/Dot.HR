@@ -8,6 +8,7 @@ use App\Models\ReviewCycle;
 use App\Models\Team;
 use App\Models\User;
 use App\Notifications\LifecycleNotification;
+use App\Support\TakeTurns;
 use RuntimeException;
 
 /**
@@ -34,6 +35,11 @@ final class Reviews
      * @return array{added: int, refused: list<string>}
      */
     public function addPeople(ReviewCycle $cycle, iterable $people, User $reviewer, Team $team): array
+    {
+        return TakeTurns::fresh($cycle, fn () => $this->addPeopleNow($cycle, $people, $reviewer, $team));
+    }
+
+    private function addPeopleNow(ReviewCycle $cycle, iterable $people, User $reviewer, Team $team): array
     {
         if ($cycle->status !== 'open') {
             throw new RuntimeException('This cycle is closed.');
@@ -93,6 +99,11 @@ final class Reviews
 
     public function reflect(Review $review, string $text): void
     {
+        TakeTurns::fresh($review, fn () => $this->reflectNow($review, $text));
+    }
+
+    private function reflectNow(Review $review, string $text): void
+    {
         $this->expect($review, 'self');
         $review->forceFill(['self_assessment' => $text, 'status' => 'reviewer', 'self_done_at' => now()])->save();
         Audit::record('review.reflected', $review, ['self_assessment', 'status'], ['status' => ['from' => 'self', 'to' => 'reviewer']]);
@@ -107,12 +118,22 @@ final class Reviews
 
     public function skipReflection(Review $review): void
     {
+        TakeTurns::fresh($review, fn () => $this->skipReflectionNow($review));
+    }
+
+    private function skipReflectionNow(Review $review): void
+    {
         $this->expect($review, 'self');
         $review->forceFill(['self_skipped' => true, 'status' => 'reviewer'])->save();
         Audit::record('review.reflection_skipped', $review, ['status'], ['status' => ['from' => 'self', 'to' => 'reviewer']]);
     }
 
     public function share(Review $review, string $feedback, User $actor): void
+    {
+        TakeTurns::fresh($review, fn () => $this->shareNow($review, $feedback, $actor));
+    }
+
+    private function shareNow(Review $review, string $feedback, User $actor): void
     {
         $this->expect($review, 'reviewer');
 
@@ -135,6 +156,11 @@ final class Reviews
 
     public function acknowledge(Review $review, ?string $response): void
     {
+        TakeTurns::fresh($review, fn () => $this->acknowledgeNow($review, $response));
+    }
+
+    private function acknowledgeNow(Review $review, ?string $response): void
+    {
         $this->expect($review, 'shared');
         $review->forceFill(['response' => $response, 'status' => 'acknowledged', 'acknowledged_at' => now()])->save();
         Audit::record('review.acknowledged', $review, $response ? ['response', 'status'] : ['status'], ['status' => ['from' => 'shared', 'to' => 'acknowledged']]);
@@ -148,6 +174,11 @@ final class Reviews
     }
 
     public function reassign(Review $review, User $reviewer, Team $team): void
+    {
+        TakeTurns::fresh($review, fn () => $this->reassignNow($review, $reviewer, $team));
+    }
+
+    private function reassignNow(Review $review, User $reviewer, Team $team): void
     {
         if ($review->status === 'acknowledged') {
             throw new RuntimeException('A complete review keeps its reviewer.');

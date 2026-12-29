@@ -8,6 +8,7 @@ use App\Models\ProfessionalProfile;
 use App\Models\ProfileEntry;
 use App\Models\Team;
 use App\Support\Hr\LocalTime;
+use App\Support\TakeTurns;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -91,17 +92,29 @@ class ProfessionalProfileController extends Controller
         $name = trim(preg_replace('/\s+/', ' ', $data['name']) ?? '');
         $normalized = Str::lower($name);
 
-        if ($name === '' || $profile->skills()->where('normalized', $normalized)->exists()) {
-            return redirect()->route('me.profile')->with('status', $name === '' ? 'Type a skill first.' : '"'.$name.'" is already on your profile.');
+        if ($name === '') {
+            return redirect()->route('me.profile')->with('status', 'Type a skill first.');
         }
 
-        abort_if($profile->skills()->count() >= 40, 422, 'A profile holds up to 40 skills.');
+        $added = TakeTurns::on($profile, function () use ($profile, $name, $normalized) {
+            if ($profile->skills()->where('normalized', $normalized)->exists()) {
+                return false;
+            }
 
-        $profile->skills()->create([
-            'name' => $name,
-            'normalized' => $normalized,
-            'position' => (int) $profile->skills()->max('position') + 1,
-        ]);
+            abort_if($profile->skills()->count() >= 40, 422, 'A profile holds up to 40 skills.');
+
+            $profile->skills()->create([
+                'name' => $name,
+                'normalized' => $normalized,
+                'position' => (int) $profile->skills()->max('position') + 1,
+            ]);
+
+            return true;
+        });
+
+        if (! $added) {
+            return redirect()->route('me.profile')->with('status', '"'.$name.'" is already on your profile.');
+        }
 
         return redirect()->route('me.profile', ['#skills'])->with('status', '"'.$name.'" added.');
     }

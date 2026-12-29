@@ -31,13 +31,13 @@ return new class extends Migration
             $table->date('last_day');
             $table->unsignedSmallInteger('minimum_notice_days');
             $table->string('reason', 20)->nullable();
-            $table->text('message')->nullable(); // encrypted
+            $table->mediumText('message')->nullable(); // encrypted
             $table->string('status', 20)->default('given'); // given | acknowledged | withdrawn
             $table->timestamp('acknowledged_at')->nullable();
             $table->foreignId('acknowledged_by')->nullable()->constrained('users')->nullOnDelete();
             $table->date('agreed_last_day')->nullable();
             $table->timestamp('withdrawal_requested_at')->nullable();
-            $table->text('withdrawal_note')->nullable(); // encrypted
+            $table->mediumText('withdrawal_note')->nullable(); // encrypted
             $table->timestamp('withdrawal_decided_at')->nullable();
             $table->foreignId('lifecycle_checklist_id')->nullable()->constrained('lifecycle_checklists')->nullOnDelete();
             $table->timestamps();
@@ -52,7 +52,7 @@ return new class extends Migration
             $table->foreignId('offered_by')->nullable()->constrained('users')->nullOnDelete();
             $table->string('mode', 10)->nullable(); // form | meeting
             $table->json('reasons')->nullable(); // category keys only
-            $table->text('answers')->nullable(); // encrypted JSON
+            $table->mediumText('answers')->nullable(); // encrypted JSON
             $table->string('would_return', 10)->nullable(); // yes | no | unsure
             $table->boolean('share_anonymously')->default(false);
             $table->timestamp('completed_at')->nullable();
@@ -70,7 +70,7 @@ return new class extends Migration
             $table->string('job_title', 160);
             $table->date('start_date');
             $table->date('end_date');
-            $table->text('remuneration'); // encrypted: pay at the date of termination
+            $table->mediumText('remuneration'); // encrypted: pay at the date of termination
             $table->string('reason', 255)->nullable(); // only when the person asked for it
             $table->timestamp('issued_at');
             $table->foreignId('issued_by')->nullable()->constrained('users')->nullOnDelete();

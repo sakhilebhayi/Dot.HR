@@ -6,6 +6,7 @@ use App\Models\Employee;
 use App\Models\User;
 use App\Services\Hr\Audit;
 use App\Support\Hr\EmailIndex;
+use App\Support\TakeTurns;
 
 /**
  * Automatic linking by email. Only a *verified* account email is ever matched, only
@@ -67,6 +68,11 @@ class LinkEmployeesByEmail
     }
 
     private function link(Employee $employee, User $user): bool
+    {
+        return TakeTurns::inBusiness($employee->team_id, fn () => $this->linkNow($employee, $user), $employee);
+    }
+
+    private function linkNow(Employee $employee, User $user): bool
     {
         if (! $user->belongsToTeam($employee->team)) {
             return false;

@@ -4,6 +4,7 @@ namespace App\Actions\Jetstream;
 
 use App\Models\Team;
 use App\Models\User;
+use App\Support\TakeTurns;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Jetstream\Contracts\DeletesTeams;
@@ -30,12 +31,15 @@ class DeleteUser implements DeletesUsers
             ]);
         }
 
-        DB::transaction(function () use ($user) {
+        TakeTurns::on($user, function () use ($user) {
+            // One of the people leaving a company at a time, or it could be handed to someone who is just leaving too.
+            DB::table('teams')->whereIn('id', $user->unsetRelation('teams')->unsetRelation('ownedTeams')->allTeams()->pluck('id')->all())->orderBy('id')->lockForUpdate()->pluck('id');
+
             $this->deleteTeams($user);
             $user->deleteProfilePhoto();
             $user->tokens->each->delete();
             $user->delete();
-        });
+        }, $user);
     }
 
     /**

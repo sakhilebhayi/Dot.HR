@@ -30,7 +30,7 @@ return new class extends Migration
             // A grievance may be about a colleague; they are never shown the grievance.
             $table->foreignId('respondent_employee_id')->nullable()->constrained('employees')->nullOnDelete();
             $table->string('title', 160);
-            $table->text('summary'); // encrypted
+            $table->mediumText('summary'); // encrypted
             $table->date('occurred_on')->nullable();
             $table->string('status', 20)->default('open'); // open | investigating | hearing | decided | appealed | closed | withdrawn
             $table->foreignId('handler_user_id')->nullable()->constrained('users')->nullOnDelete();
@@ -43,7 +43,7 @@ return new class extends Migration
             $table->string('hearing_chair', 120)->nullable();
 
             $table->string('outcome', 30)->nullable();
-            $table->text('outcome_reasons')->nullable(); // encrypted
+            $table->mediumText('outcome_reasons')->nullable(); // encrypted
             $table->timestamp('decided_at')->nullable();
             $table->foreignId('decided_by')->nullable()->constrained('users')->nullOnDelete();
             $table->date('warning_expires_on')->nullable();
@@ -67,7 +67,7 @@ return new class extends Migration
             $table->foreignId('team_id')->constrained('teams')->cascadeOnDelete();
             $table->foreignId('hr_case_id')->constrained('hr_cases')->cascadeOnDelete();
             $table->string('kind', 20); // note | statement | notice | hearing | outcome | appeal | response | update
-            $table->text('body'); // encrypted
+            $table->mediumText('body'); // encrypted
             $table->boolean('shared')->default(false); // the person the case is about can read it
             $table->foreignId('author_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->boolean('by_employee')->default(false);

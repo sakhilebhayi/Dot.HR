@@ -71,7 +71,7 @@ return new class extends Migration
             $table->foreignId('team_id')->constrained('teams')->cascadeOnDelete();
             $table->foreignId('application_id')->constrained()->cascadeOnDelete();
             $table->foreignId('author_id')->nullable()->constrained('users')->nullOnDelete();
-            $table->text('body');
+            $table->mediumText('body');
             $table->timestamps();
         });
 
@@ -97,12 +97,12 @@ return new class extends Migration
             $table->string('mode', 12);
             // An address, a phone line or a meeting link — shown to the candidate.
             $table->string('where', 255)->nullable();
-            $table->text('candidate_note')->nullable();
+            $table->mediumText('candidate_note')->nullable();
             // scheduled | completed | cancelled
             $table->string('status', 12)->default('scheduled');
             // Employer-only: the panel's verdict and notes.
             $table->string('recommendation', 12)->nullable();
-            $table->text('feedback')->nullable();
+            $table->mediumText('feedback')->nullable();
             $table->timestamps();
             $table->index(['team_id', 'starts_at']);
         });
@@ -117,7 +117,7 @@ return new class extends Migration
             $table->decimal('pay_amount', 12, 2)->nullable();
             $table->string('currency', 3)->default('ZAR');
             $table->date('starts_on');
-            $table->text('terms')->nullable();
+            $table->mediumText('terms')->nullable();
             // draft | sent | accepted | declined | withdrawn
             $table->string('status', 12)->default('draft');
             $table->timestamp('sent_at')->nullable();

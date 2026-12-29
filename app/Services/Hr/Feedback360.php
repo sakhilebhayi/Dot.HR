@@ -9,6 +9,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Notifications\LifecycleNotification;
 use App\Support\Hr\LocalTime;
+use App\Support\TakeTurns;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -64,6 +65,11 @@ final class Feedback360
 
     public function answer(FeedbackResponse $response, array $answers): void
     {
+        TakeTurns::on($response->round, fn () => $this->answerNow($response->refresh(), $answers));
+    }
+
+    private function answerNow(FeedbackResponse $response, array $answers): void
+    {
         if (! $response->isPending() || $response->round->status !== 'open') {
             throw ValidationException::withMessages(['keep_doing' => 'This request is closed.']);
         }
@@ -78,6 +84,11 @@ final class Feedback360
 
     public function decline(FeedbackResponse $response): void
     {
+        TakeTurns::on($response->round, fn () => $this->declineNow($response->refresh()));
+    }
+
+    private function declineNow(FeedbackResponse $response): void
+    {
         if ($response->isPending()) {
             $response->forceFill(['declined_at' => now()])->save();
             Audit::record('feedback.declined', $response->round, [], [], $response->team_id);
@@ -86,6 +97,11 @@ final class Feedback360
 
     /** Share the answers with the person, without names. Refused below the anonymity floor. */
     public function share(FeedbackRound $round): void
+    {
+        TakeTurns::fresh($round, fn () => $this->shareNow($round));
+    }
+
+    private function shareNow(FeedbackRound $round): void
     {
         $round->loadMissing('responses');
         if ($round->status !== 'open') {
@@ -106,6 +122,11 @@ final class Feedback360
     }
 
     public function close(FeedbackRound $round): void
+    {
+        TakeTurns::fresh($round, fn () => $this->closeNow($round));
+    }
+
+    private function closeNow(FeedbackRound $round): void
     {
         $round->forceFill(['status' => 'closed'])->save();
         Audit::record('feedback.closed', $round, ['status'], [], $round->team_id);
