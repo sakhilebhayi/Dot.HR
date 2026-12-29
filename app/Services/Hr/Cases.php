@@ -10,6 +10,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Notifications\LifecycleNotification;
 use App\Support\Hr\HrAccess;
+use App\Support\TakeTurns;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -92,6 +93,11 @@ final class Cases
 
     public function startInvestigation(HrCase $case, User $by): void
     {
+        TakeTurns::fresh($case, fn () => $this->startInvestigationNow($case, $by));
+    }
+
+    private function startInvestigationNow(HrCase $case, User $by): void
+    {
         $this->stageOrFail($case, ['open']);
         $this->move($case, 'investigating');
         $this->addEntry($case, 'update', 'Investigation started.', false, $by);
@@ -102,6 +108,11 @@ final class Cases
      * caution when the date leaves little time to prepare (the Code asks for reasonable time).
      */
     public function setHearing(HrCase $case, Carbon $at, string $place, ?string $chair, string $points, User $by): ?string
+    {
+        return TakeTurns::fresh($case, fn () => $this->setHearingNow($case, $at, $place, $chair, $points, $by));
+    }
+
+    private function setHearingNow(HrCase $case, Carbon $at, string $place, ?string $chair, string $points, User $by): ?string
     {
         $this->stageOrFail($case, ['open', 'investigating', 'hearing']);
         if ($case->type === 'incident') {
@@ -136,27 +147,27 @@ final class Cases
     // EA-2 (F-07): each step below runs in one transaction, so a step that loses a race leaves nothing half-written.
     public function decide(HrCase $case, string $outcome, string $reasons, bool $share, ?int $warningMonths, User $by): void
     {
-        DB::transaction(fn () => $this->decideNow($case, $outcome, $reasons, $share, $warningMonths, $by));
+        TakeTurns::fresh($case, fn () => $this->decideNow($case, $outcome, $reasons, $share, $warningMonths, $by));
     }
 
     public function appeal(HrCase $case, string $grounds, User $by, bool $byEmployee): void
     {
-        DB::transaction(fn () => $this->appealNow($case, $grounds, $by, $byEmployee));
+        TakeTurns::fresh($case, fn () => $this->appealNow($case, $grounds, $by, $byEmployee));
     }
 
     public function decideAppeal(HrCase $case, string $result, string $reasons, User $by): void
     {
-        DB::transaction(fn () => $this->decideAppealNow($case, $result, $reasons, $by));
+        TakeTurns::fresh($case, fn () => $this->decideAppealNow($case, $result, $reasons, $by));
     }
 
     public function close(HrCase $case, User $by): void
     {
-        DB::transaction(fn () => $this->closeNow($case, $by));
+        TakeTurns::fresh($case, fn () => $this->closeNow($case, $by));
     }
 
     public function withdraw(HrCase $case, string $reason, User $by): void
     {
-        DB::transaction(fn () => $this->withdrawNow($case, $reason, $by));
+        TakeTurns::fresh($case, fn () => $this->withdrawNow($case, $reason, $by));
     }
 
     /** Record the outcome. Warnings get an expiry date; a dismissal carries the referral window. */
@@ -245,6 +256,11 @@ final class Cases
     /** Assign a handler (an HR administrator or an employee relations holder) and set who may see it. */
     public function assign(HrCase $case, ?User $handler, bool $restricted, User $by): void
     {
+        TakeTurns::fresh($case, fn () => $this->assignNow($case, $handler, $restricted, $by));
+    }
+
+    private function assignNow(HrCase $case, ?User $handler, bool $restricted, User $by): void
+    {
         if ($handler !== null) {
             $access = HrAccess::forTeamId($handler, $case->team_id);
             if (! $access?->canHandleCases()) {
@@ -271,6 +287,11 @@ final class Cases
 
     /** The person confirms they received a shared notice. */
     public function confirmReceipt(HrCaseEntry $entry): void
+    {
+        TakeTurns::fresh($entry, fn () => $this->confirmReceiptNow($entry));
+    }
+
+    private function confirmReceiptNow(HrCaseEntry $entry): void
     {
         if ($entry->received_at === null) {
             $entry->forceFill(['received_at' => now()])->save();

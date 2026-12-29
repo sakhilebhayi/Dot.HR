@@ -6,6 +6,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Services\Hr\Audit;
 use App\Services\InfoDot\CompanyMembership;
+use App\Support\TakeTurns;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -115,7 +116,17 @@ class RecheckCompanyMembership
 
     private function remove(Team $team, User $user): bool
     {
-        DB::transaction(fn () => $team->removeUser($user));
+        $left = TakeTurns::fresh($team, function () use ($team, $user) {
+            if ($team->user_id === $user->id || ! DB::table('team_user')->where('team_id', $team->id)->where('user_id', $user->id)->exists()) {
+                return false; // removed on another screen, or handed the company a moment ago: the next check decides
+            }
+            $team->removeUser($user);
+
+            return true;
+        }, $user);
+        if (! $left) {
+            return false;
+        }
         TeamMemberRemoved::dispatch($team, $user);
         Audit::asSystem(fn () => Audit::record('membership.revoked_by_infodot', $user, [], [], $team->id));
         Log::info('Removed from a company team: InfoDot no longer lists this person as a member.', ['team_id' => $team->id, 'user_id' => $user->id]);
@@ -152,10 +163,18 @@ class RecheckCompanyMembership
             return false;
         }
 
-        DB::transaction(function () use ($team, $successor) {
+        $passed = TakeTurns::fresh($team, function () use ($team, $leaver, $successor) {
+            if ($team->user_id !== $leaver->id || ! DB::table('team_user')->where('team_id', $team->id)->where('user_id', $successor->id)->exists()) {
+                return false; // passed on already, or the successor has just left: the next check decides
+            }
             $team->forceFill(['user_id' => $successor->id])->save();
             $team->users()->detach($successor->id); // an owner holds the team without a membership row
+
+            return true;
         });
+        if (! $passed) {
+            return false;
+        }
         TeamMemberRemoved::dispatch($team, $leaver);
         Audit::asSystem(fn () => Audit::record('membership.ownership_passed', $team, [], ['owner' => ['from' => $leaver->id, 'to' => $successor->id]], $team->id));
         Log::info('Company team handed to a new owner: InfoDot no longer lists the previous owner as a member.', ['team_id' => $team->id, 'from' => $leaver->id, 'to' => $successor->id]);

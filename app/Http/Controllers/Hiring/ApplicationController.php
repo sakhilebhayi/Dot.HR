@@ -13,6 +13,7 @@ use App\Notifications\CandidateUpdateNotification;
 use App\Services\Recruitment\SkillMatch;
 use App\Support\Hr\HrAccess;
 use App\Support\Hr\LocalTime;
+use App\Support\TakeTurns;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,7 +52,9 @@ class ApplicationController extends Controller
         $data = $request->validate(['stage' => ['required', Rule::in(Application::MOVABLE_TO)]]);
         abort_unless($this->movable($application), 422, 'This application is no longer open to moving.');
 
-        $this->moveTo($application, $data['stage'], $request->user()->id);
+        if (! $this->moveTo($application, $data['stage'], $request->user()->id) && $application->stage !== $data['stage']) {
+            return back()->with('error', 'This application has just been changed. Reload the page to see where it stands.');
+        }
 
         return back()->with('status', 'Moved to '.Application::STAGES[$data['stage']].'.');
     }
@@ -83,8 +86,7 @@ class ApplicationController extends Controller
 
                 continue;
             }
-            $this->moveTo($application, $data['stage'], $request->user()->id, $data['message'] ?? null, $vacancy);
-            $moved++;
+            $this->moveTo($application, $data['stage'], $request->user()->id, $data['message'] ?? null, $vacancy) ? $moved++ : $skipped++;
         }
 
         $status = $moved === 0 ? 'Nobody was moved.' : 'Moved '.$moved.' to '.Application::STAGES[$data['stage']].'.';
@@ -103,12 +105,21 @@ class ApplicationController extends Controller
         return $application->isOpen() && $application->stage !== 'offer';
     }
 
-    private function moveTo(Application $application, string $stage, int $actorId, ?string $message = null, ?Vacancy $vacancy = null): void
+    /** Whether it moved: not when it was there already, or someone else has just moved or closed it. */
+    private function moveTo(Application $application, string $stage, int $actorId, ?string $message = null, ?Vacancy $vacancy = null): bool
     {
-        if ($application->stage === $stage) {
-            return;
-        }
+        return TakeTurns::fresh($application, function () use ($application, $stage, $actorId, $message, $vacancy) {
+            if ($application->stage === $stage || ! $this->movable($application)) {
+                return false;
+            }
+            $this->moveNow($application, $stage, $actorId, $message, $vacancy);
 
+            return true;
+        });
+    }
+
+    private function moveNow(Application $application, string $stage, int $actorId, ?string $message, ?Vacancy $vacancy): void
+    {
         $from = $application->stage;
         // A business's own step belongs to one stage: moving on leaves it behind.
         $application->forceFill(['stage' => $stage, 'stage_changed_at' => now(), 'hiring_step_id' => null])->save();
@@ -174,28 +185,34 @@ class ApplicationController extends Controller
             'candidate_note' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $interview = new Interview($data);
-        $interview->forceFill([
-            'team_id' => $application->team_id,
-            'application_id' => $application->id,
-            'scheduled_by' => $request->user()->id,
-            'status' => 'scheduled',
-        ])->save();
+        $when = TakeTurns::fresh($application, function () use ($application, $request, $data) {
+            abort_unless($application->isOpen(), 422);
 
-        $when = $interview->starts_at->format('D j M Y, H:i');
-        $application->record('interview.scheduled', $request->user()->id, ['interview_id' => $interview->id, 'when' => $when]);
+            $interview = new Interview($data);
+            $interview->forceFill([
+                'team_id' => $application->team_id,
+                'application_id' => $application->id,
+                'scheduled_by' => $request->user()->id,
+                'status' => 'scheduled',
+            ])->save();
 
-        if (in_array($application->stage, ['new', 'review', 'shortlisted'], true)) {
-            $from = $application->stage;
-            $application->forceFill(['stage' => 'interview', 'stage_changed_at' => now()])->save();
-            $application->record('stage', $request->user()->id, ['from' => $from, 'to' => 'interview']);
-        }
+            $when = $interview->starts_at->format('D j M Y, H:i');
+            $application->record('interview.scheduled', $request->user()->id, ['interview_id' => $interview->id, 'when' => $when]);
 
-        $application->user->notify(new CandidateUpdateNotification(
-            $application->id,
-            'Interview invitation',
-            $application->vacancy->team->name.' invited you to an interview for '.$application->vacancy->title.' on '.$when.'.',
-        ));
+            if (in_array($application->stage, ['new', 'review', 'shortlisted'], true)) {
+                $from = $application->stage;
+                $application->forceFill(['stage' => 'interview', 'stage_changed_at' => now()])->save();
+                $application->record('stage', $request->user()->id, ['from' => $from, 'to' => 'interview']);
+            }
+
+            $application->user->notify(new CandidateUpdateNotification(
+                $application->id,
+                'Interview invitation',
+                $application->vacancy->team->name.' invited you to an interview for '.$application->vacancy->title.' on '.$when.'.',
+            ));
+
+            return $when;
+        });
 
         return back()->with('status', 'Interview scheduled for '.$when.'. The candidate has been told.');
     }
@@ -204,15 +221,17 @@ class ApplicationController extends Controller
     {
         $this->recruiter($request);
 
-        $row = $application->interviews()->whereKey($interview)->where('status', 'scheduled')->firstOrFail();
-        $row->forceFill(['status' => 'cancelled'])->save();
-        $application->record('interview.cancelled', $request->user()->id, ['interview_id' => $row->id]);
+        TakeTurns::fresh($application, function () use ($application, $request, $interview) {
+            $row = $application->interviews()->whereKey($interview)->where('status', 'scheduled')->firstOrFail();
+            $row->forceFill(['status' => 'cancelled'])->save();
+            $application->record('interview.cancelled', $request->user()->id, ['interview_id' => $row->id]);
 
-        $application->user->notify(new CandidateUpdateNotification(
-            $application->id,
-            'Interview cancelled',
-            'Your interview for '.$application->vacancy->title.' on '.$row->starts_at->format('D j M, H:i').' was cancelled. The business will be in touch.',
-        ));
+            $application->user->notify(new CandidateUpdateNotification(
+                $application->id,
+                'Interview cancelled',
+                'Your interview for '.$application->vacancy->title.' on '.$row->starts_at->format('D j M, H:i').' was cancelled. The business will be in touch.',
+            ));
+        });
 
         return back()->with('status', 'Interview cancelled and the candidate told.');
     }
@@ -278,16 +297,18 @@ class ApplicationController extends Controller
         // EA-2 (F-12): one live offer per application, held by a partial unique index; a double submit gets the same answer
         // as the check above instead of a second offer.
         try {
-            $offer->save();
+            TakeTurns::fresh($application, function () use ($application, $offer, $request, $send) {
+                abort_unless($application->isOpen(), 422);
+                $offer->save();
+                $application->record('offer.drafted', $request->user()->id, ['offer_id' => $offer->id]);
+
+                if ($send) {
+                    $this->markSent($application, $offer, $request->user()->id);
+                }
+            });
         } catch (UniqueConstraintViolationException) {
             // EA-9 (N-7): the same plain answer as the check above, on the page, not a bare error page.
             return back()->with('error', 'This application already has an offer in progress. Withdraw it first.');
-        }
-
-        $application->record('offer.drafted', $request->user()->id, ['offer_id' => $offer->id]);
-
-        if ($send) {
-            $this->markSent($application, $offer, $request->user()->id);
         }
 
         return back()->with('status', $send ? 'Offer sent. The candidate can accept or decline it in Dot.HR.' : 'Offer saved as a draft.');
@@ -298,9 +319,11 @@ class ApplicationController extends Controller
         $this->recruiter($request);
 
         $row = $application->offers()->whereKey($offer)->where('status', 'draft')->firstOrFail();
-        abort_unless(Offer::query()->whereKey($row->id)->where('status', 'draft')->update(['status' => 'sent', 'sent_at' => now()]) === 1, 409, 'This offer has just been changed. Reload the page.');
-        $row->refresh();
-        $this->markSent($application, $row, $request->user()->id);
+        TakeTurns::fresh($application, function () use ($application, $row, $request) {
+            abort_unless(Offer::query()->whereKey($row->id)->where('status', 'draft')->update(['status' => 'sent', 'sent_at' => now()]) === 1, 409, 'This offer has just been changed. Reload the page.');
+            $row->refresh();
+            $this->markSent($application, $row, $request->user()->id);
+        });
 
         return back()->with('status', 'Offer sent.');
     }
@@ -310,25 +333,34 @@ class ApplicationController extends Controller
         $this->recruiter($request);
 
         $row = $application->offers()->whereKey($offer)->whereIn('status', ['draft', 'sent'])->firstOrFail();
-        $wasSent = $row->status === 'sent';
-        // EA-2 (F-07): only an offer still draft or sent is withdrawn; one the candidate has just accepted stays accepted.
-        if (Offer::query()->whereKey($row->id)->whereIn('status', ['draft', 'sent'])->update(['status' => 'withdrawn', 'responded_at' => now()]) !== 1) {
+        $withdrawn = TakeTurns::fresh($application, function () use ($application, $row, $request) {
+            $row->refresh();
+            $wasSent = $row->status === 'sent';
+            // EA-2 (F-07): only an offer still draft or sent is withdrawn; one the candidate has just accepted stays accepted.
+            if (Offer::query()->whereKey($row->id)->whereIn('status', ['draft', 'sent'])->update(['status' => 'withdrawn', 'responded_at' => now()]) !== 1) {
+                return false;
+            }
+            $row->refresh();
+            $application->record('offer.withdrawn', $request->user()->id, ['offer_id' => $row->id]);
+
+            if ($application->stage === 'offer') {
+                $application->forceFill(['stage' => 'interview', 'stage_changed_at' => now()])->save();
+                $application->record('stage', $request->user()->id, ['from' => 'offer', 'to' => 'interview']);
+            }
+
+            if ($wasSent) {
+                $application->user->notify(new CandidateUpdateNotification(
+                    $application->id,
+                    'Offer withdrawn',
+                    'The offer for '.$application->vacancy->title.' was withdrawn by the business.',
+                ));
+            }
+
+            return true;
+        });
+
+        if (! $withdrawn) {
             return back()->with('error', 'The candidate has just answered this offer, so it can no longer be withdrawn.');
-        }
-        $row->refresh();
-        $application->record('offer.withdrawn', $request->user()->id, ['offer_id' => $row->id]);
-
-        if ($application->stage === 'offer') {
-            $application->forceFill(['stage' => 'interview', 'stage_changed_at' => now()])->save();
-            $application->record('stage', $request->user()->id, ['from' => 'offer', 'to' => 'interview']);
-        }
-
-        if ($wasSent) {
-            $application->user->notify(new CandidateUpdateNotification(
-                $application->id,
-                'Offer withdrawn',
-                'The offer for '.$application->vacancy->title.' was withdrawn by the business.',
-            ));
         }
 
         return back()->with('status', 'Offer withdrawn.');

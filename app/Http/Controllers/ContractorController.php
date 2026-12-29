@@ -16,9 +16,9 @@ use App\Services\Hr\Engagements;
 use App\Support\Hr\EmailIndex;
 use App\Support\Hr\HrAccess;
 use App\Support\Hr\LocalTime;
+use App\Support\TakeTurns;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -69,7 +69,7 @@ class ContractorController extends Controller
         ], ['employee_id.required_without' => 'Pick the contractor, or add a new one.']);
 
         try {
-            $engagement = DB::transaction(function () use ($data, $access, $request) {
+            $engagement = TakeTurns::inBusiness($access->team()->id, function () use ($data, $access, $request) {
                 $person = isset($data['employee_id'])
                     ? Employee::query()->findOrFail($data['employee_id'])
                     : $this->newContractor($data, $access->team()->id, $request->user()->id);
@@ -166,16 +166,24 @@ class ContractorController extends Controller
             'received_on' => ['required', 'date', 'before_or_equal:'.LocalTime::today()->toDateString()],
         ], ['reference.unique' => 'That invoice reference is already recorded for this engagement.']);
 
-        $invoice = new ContractorInvoice;
-        $invoice->forceFill([
-            'team_id' => $engagement->team_id,
-            'engagement_id' => $engagement->id,
-            'reference' => $data['reference'],
-            'amount' => $data['amount'],
-            'received_on' => $data['received_on'],
-            'status' => 'received',
-        ])->save();
-        Audit::record('invoice.received', $invoice, ['reference', 'amount', 'received_on']);
+        $invoice = TakeTurns::on($engagement, function () use ($engagement, $data) {
+            if (ContractorInvoice::query()->where('engagement_id', $engagement->id)->where('reference', $data['reference'])->exists()) {
+                throw ValidationException::withMessages(['reference' => 'That invoice reference is already recorded for this engagement.']);
+            }
+
+            $invoice = new ContractorInvoice;
+            $invoice->forceFill([
+                'team_id' => $engagement->team_id,
+                'engagement_id' => $engagement->id,
+                'reference' => $data['reference'],
+                'amount' => $data['amount'],
+                'received_on' => $data['received_on'],
+                'status' => 'received',
+            ])->save();
+            Audit::record('invoice.received', $invoice, ['reference', 'amount', 'received_on']);
+
+            return $invoice;
+        });
 
         return back()->with('status', 'Invoice '.$invoice->reference.' recorded.');
     }

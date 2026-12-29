@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Application;
 use App\Models\Offer;
 use App\Services\Recruitment\HireFromOffer;
+use App\Support\TakeTurns;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -46,12 +47,13 @@ class MyApplicationsController extends Controller
         $row = $this->mine($request, $application);
         abort_unless($row->isOpen(), 422, 'This application is already closed.');
 
-        Application::withoutTeamScope(function () use ($row, $request) {
+        Application::withoutTeamScope(fn () => TakeTurns::fresh($row, function () use ($row, $request) {
+            abort_unless($row->isOpen(), 422, 'This application is already closed.');
             $row->forceFill(['stage' => 'withdrawn', 'stage_changed_at' => now()])->save();
             $row->record('withdrawn', $request->user()->id);
             Offer::query()->where('application_id', $row->id)->whereIn('status', ['draft', 'sent'])
                 ->update(['status' => 'withdrawn', 'responded_at' => now()]);
-        });
+        }));
 
         return redirect()->route('me.applications.show', $row->id)->with('status', 'You withdrew your application.');
     }
@@ -84,14 +86,14 @@ class MyApplicationsController extends Controller
         }
 
         // EA-2 (F-07): declined only from "sent" (compare-and-set), so it cannot overwrite a withdrawal or an acceptance.
-        $declined = Application::withoutTeamScope(function () use ($offer, $row, $request) {
+        $declined = Application::withoutTeamScope(fn () => TakeTurns::on($row, function () use ($offer, $row, $request) {
             $moved = Offer::withoutTeamScope(fn () => Offer::query()->whereKey($offer->id)->where('status', 'sent')->update(['status' => 'declined', 'responded_at' => now()]));
             if ($moved === 1) {
                 $row->record('offer.declined', $request->user()->id, ['offer_id' => $offer->id]);
             }
 
             return $moved === 1;
-        });
+        }));
 
         if (! $declined) {
             return back()->with('error', 'This offer can no longer be declined.');

@@ -12,6 +12,7 @@ use App\Models\TrainingRecord;
 use App\Models\User;
 use App\Notifications\LifecycleNotification;
 use App\Support\Hr\LocalTime;
+use App\Support\TakeTurns;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -75,6 +76,11 @@ final class ImprovementPlans
     /** @param list<array{title: string, measure: string, due_on?: string|null}> $objectives */
     public function revise(ImprovementPlan $plan, array $data, array $objectives, ?User $manager, ?HrCase $case = null): void
     {
+        TakeTurns::fresh($plan, fn () => $this->reviseNow($plan, $data, $objectives, $manager, $case));
+    }
+
+    private function reviseNow(ImprovementPlan $plan, array $data, array $objectives, ?User $manager, ?HrCase $case = null): void
+    {
         $this->expect($plan, ['draft']);
         $team = $plan->employee->team()->firstOrFail();
         $this->checkManager($team, $plan->employee, $manager);
@@ -88,6 +94,11 @@ final class ImprovementPlans
 
     /** Share the plan: the person is told and it starts. Returns a caution when the period is short. */
     public function share(ImprovementPlan $plan, User $by): ?string
+    {
+        return TakeTurns::fresh($plan, fn () => $this->shareNow($plan, $by));
+    }
+
+    private function shareNow(ImprovementPlan $plan, User $by): ?string
     {
         $this->expect($plan, ['draft']);
         if ($plan->objectives()->doesntExist()) {
@@ -106,6 +117,11 @@ final class ImprovementPlans
     /** The person confirms they read it, optionally with their response. Reading is not agreeing. */
     public function acknowledge(ImprovementPlan $plan, ?string $response): void
     {
+        TakeTurns::fresh($plan, fn () => $this->acknowledgeNow($plan, $response));
+    }
+
+    private function acknowledgeNow(ImprovementPlan $plan, ?string $response): void
+    {
         $this->expect($plan, ['active']);
         $plan->forceFill([
             'acknowledged_at' => $plan->acknowledged_at ?? now(),
@@ -121,6 +137,11 @@ final class ImprovementPlans
      * @param  array<int, string>  $statuses  objective id => open | met | not_met
      */
     public function checkIn(ImprovementPlan $plan, Carbon $heldOn, string $notes, array $statuses, User $by): ImprovementPlanCheckIn
+    {
+        return TakeTurns::fresh($plan, fn () => $this->checkInNow($plan, $heldOn, $notes, $statuses, $by));
+    }
+
+    private function checkInNow(ImprovementPlan $plan, Carbon $heldOn, string $notes, array $statuses, User $by): ImprovementPlanCheckIn
     {
         $this->expect($plan, ['active']);
         if ($heldOn->lt($plan->starts_on) || $heldOn->isFuture()) {
@@ -160,6 +181,11 @@ final class ImprovementPlans
     /** Give more time. The extension and its reason go on the record the person sees. */
     public function extend(ImprovementPlan $plan, Carbon $until, string $reason, User $by): void
     {
+        TakeTurns::fresh($plan, fn () => $this->extendNow($plan, $until, $reason, $by));
+    }
+
+    private function extendNow(ImprovementPlan $plan, Carbon $until, string $reason, User $by): void
+    {
         $this->expect($plan, ['active']);
         if ($until->lte($plan->ends_on)) {
             throw ValidationException::withMessages(['ends_on' => 'Choose a date after the current end, '.$plan->ends_on->format('j M Y').'.']);
@@ -177,6 +203,11 @@ final class ImprovementPlans
 
     public function complete(ImprovementPlan $plan, string $outcome, string $notes, User $by): void
     {
+        TakeTurns::fresh($plan, fn () => $this->completeNow($plan, $outcome, $notes, $by));
+    }
+
+    private function completeNow(ImprovementPlan $plan, string $outcome, string $notes, User $by): void
+    {
         $this->expect($plan, ['active']);
         if (! array_key_exists($outcome, ImprovementPlan::OUTCOMES)) {
             throw ValidationException::withMessages(['outcome' => 'Choose how the plan ended.']);
@@ -188,6 +219,11 @@ final class ImprovementPlans
     }
 
     public function cancel(ImprovementPlan $plan, string $reason, User $by): void
+    {
+        TakeTurns::fresh($plan, fn () => $this->cancelNow($plan, $reason, $by));
+    }
+
+    private function cancelNow(ImprovementPlan $plan, string $reason, User $by): void
     {
         $this->expect($plan, ['draft', 'active']);
         $wasShared = $plan->shared_at !== null;

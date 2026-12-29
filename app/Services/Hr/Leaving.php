@@ -10,6 +10,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Notifications\LifecycleNotification;
 use App\Support\Hr\LocalTime;
+use App\Support\TakeTurns;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -29,6 +30,11 @@ final class Leaving
 
     /** The person gives notice. Refused when they already have notice open or are leaving already. */
     public function resign(Employee $employee, User $by, Carbon $lastDay, ?string $reason, ?string $message): Resignation
+    {
+        return TakeTurns::fresh($employee, fn () => $this->resignNow($employee, $by, $lastDay, $reason, $message));
+    }
+
+    private function resignNow(Employee $employee, User $by, Carbon $lastDay, ?string $reason, ?string $message): Resignation
     {
         if ($employee->status === 'terminated') {
             throw ValidationException::withMessages(['last_day' => 'Your record shows you have already left.']);
@@ -61,6 +67,11 @@ final class Leaving
      * offboarding checklist starts. Optionally offers an exit interview at the same time.
      */
     public function acknowledge(Resignation $resignation, ?Carbon $agreedLastDay, bool $offerInterview, User $by): void
+    {
+        TakeTurns::fresh($resignation, fn () => $this->acknowledgeNow($resignation, $agreedLastDay, $offerInterview, $by));
+    }
+
+    private function acknowledgeNow(Resignation $resignation, ?Carbon $agreedLastDay, bool $offerInterview, User $by): void
     {
         if ($resignation->status !== 'given') {
             throw ValidationException::withMessages(['resignation' => 'This resignation was already handled.']);
@@ -99,6 +110,11 @@ final class Leaving
     /** The person asks to withdraw their notice. Only HR can agree to it. */
     public function requestWithdrawal(Resignation $resignation, string $note): void
     {
+        TakeTurns::fresh($resignation, fn () => $this->requestWithdrawalNow($resignation, $note));
+    }
+
+    private function requestWithdrawalNow(Resignation $resignation, string $note): void
+    {
         if ($resignation->status === 'withdrawn' || ($resignation->withdrawal_requested_at && ! $resignation->withdrawal_decided_at)) {
             throw ValidationException::withMessages(['note' => 'You have already asked; HR will answer.']);
         }
@@ -109,6 +125,11 @@ final class Leaving
     }
 
     public function decideWithdrawal(Resignation $resignation, bool $agree, User $by): void
+    {
+        TakeTurns::fresh($resignation, fn () => $this->decideWithdrawalNow($resignation, $agree, $by));
+    }
+
+    private function decideWithdrawalNow(Resignation $resignation, bool $agree, User $by): void
     {
         if (! $resignation->withdrawal_requested_at || $resignation->withdrawal_decided_at) {
             throw ValidationException::withMessages(['resignation' => 'There is no request to withdraw.']);
@@ -132,6 +153,11 @@ final class Leaving
     /** Offer an exit interview. One open offer per person. */
     public function offerInterview(Employee $employee, User $by): ExitInterview
     {
+        return TakeTurns::fresh($employee, fn () => $this->offerInterviewNow($employee, $by));
+    }
+
+    private function offerInterviewNow(Employee $employee, User $by): ExitInterview
+    {
         $open = ExitInterview::query()->where('employee_id', $employee->id)->whereNull('completed_at')->whereNull('declined_at')->first();
         if ($open) {
             return $open;
@@ -153,6 +179,11 @@ final class Leaving
      */
     public function completeInterview(ExitInterview $interview, string $mode, array $reasons, array $answers, ?string $wouldReturn, bool $shareAnonymously): void
     {
+        TakeTurns::fresh($interview, fn () => $this->completeInterviewNow($interview, $mode, $reasons, $answers, $wouldReturn, $shareAnonymously));
+    }
+
+    private function completeInterviewNow(ExitInterview $interview, string $mode, array $reasons, array $answers, ?string $wouldReturn, bool $shareAnonymously): void
+    {
         if (! $interview->isOpen()) {
             throw ValidationException::withMessages(['interview' => 'This exit interview is closed.']);
         }
@@ -173,6 +204,11 @@ final class Leaving
     }
 
     public function declineInterview(ExitInterview $interview): void
+    {
+        TakeTurns::fresh($interview, fn () => $this->declineInterviewNow($interview));
+    }
+
+    private function declineInterviewNow(ExitInterview $interview): void
     {
         if ($interview->isOpen()) {
             $interview->forceFill(['declined_at' => now()])->save();

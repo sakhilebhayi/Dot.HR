@@ -9,6 +9,7 @@ use App\Models\LifecycleChecklist;
 use App\Models\LifecycleTask;
 use App\Services\Hr\Lifecycle;
 use App\Support\Hr\HrAccess;
+use App\Support\TakeTurns;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -145,8 +146,10 @@ class LifecycleController extends Controller
             return back()->with('error', 'A checklist needs at least one step. Clear a business checklist by restoring the defaults instead.');
         }
 
-        $template = ChecklistTemplate::query()->firstOrNew(['process' => $process]);
-        $template->forceFill(['team_id' => $access->team()->id, 'items' => $items])->save();
+        TakeTurns::inBusiness($access->team()->id, function () use ($access, $process, $items) {
+            $template = ChecklistTemplate::query()->firstOrNew(['process' => $process]);
+            $template->forceFill(['team_id' => $access->team()->id, 'items' => $items])->save();
+        });
 
         return back()->with('status', LifecycleChecklist::PROCESSES[$process].' checklist saved. It applies to checklists started from now on.');
     }

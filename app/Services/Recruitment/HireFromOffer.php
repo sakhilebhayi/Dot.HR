@@ -10,7 +10,7 @@ use App\Models\User;
 use App\Services\Hr\Audit;
 use App\Services\Hr\Lifecycle;
 use App\Support\Hr\EmailIndex;
-use Illuminate\Support\Facades\DB;
+use App\Support\TakeTurns;
 use RuntimeException;
 
 /**
@@ -26,11 +26,12 @@ final class HireFromOffer
 {
     public function accept(Offer $offer, User $candidate): Employee
     {
-        return Offer::withoutTeamScope(fn () => DB::transaction(function () use ($offer, $candidate) {
+        return Offer::withoutTeamScope(fn () => TakeTurns::inBusiness($offer->team_id, function () use ($offer, $candidate) {
+            // One hire in a business at a time: the same person can hold two offers, and one position is made once.
+            /** @var Application $application */
+            $application = Application::query()->whereKey($offer->application_id)->lockForUpdate()->firstOrFail();
             /** @var Offer $locked */
             $locked = Offer::query()->whereKey($offer->id)->lockForUpdate()->firstOrFail();
-            /** @var Application $application */
-            $application = Application::query()->whereKey($locked->application_id)->lockForUpdate()->firstOrFail();
 
             if ($application->user_id !== $candidate->id) {
                 throw new RuntimeException('Only the candidate can accept their own offer.');
