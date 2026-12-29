@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\TakeTurns;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -94,12 +95,12 @@ class ProfessionalProfile extends Model
     {
         // user_id and handle are never mass-assignable; only this method sets them.
         return self::query()->where('user_id', $user->id)->first()
-            ?? self::query()->forceCreate([
+            ?? TakeTurns::on($user, fn () => self::query()->where('user_id', $user->id)->first() ?? self::query()->forceCreate([
                 'user_id' => $user->id,
                 'handle' => self::freshHandle(),
                 'visibility' => 'private',
                 'availability' => 'not_looking',
-            ]);
+            ]));
     }
 
     public static function freshHandle(): string

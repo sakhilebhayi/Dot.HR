@@ -2,6 +2,7 @@
 
 namespace App\Actions\Hr;
 
+use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\Shift;
 use App\Models\User;
@@ -10,9 +11,10 @@ use App\Services\Hr\Audit;
 use App\Services\Hr\LeaveBalance;
 use App\Services\Hr\LeaveCalendar;
 use App\Services\Notify\NotifyClient;
+use App\Support\TakeTurns;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -36,7 +38,8 @@ class DecideLeaveRequest
      */
     public function __invoke(User $actor, LeaveRequest $leaveRequest, string $decision): LeaveRequest
     {
-        $decided = DB::transaction(function () use ($actor, $leaveRequest, $decision): LeaveRequest {
+        $decided = TakeTurns::on($this->personOf($leaveRequest), function () use ($actor, $leaveRequest, $decision): LeaveRequest {
+            // The person is held, as a new request and the roster do: two requests approved at once cannot both use the last days.
             $locked = LeaveRequest::whereKey($leaveRequest->id)->lockForUpdate()->firstOrFail();
 
             if (! $locked->isPending()) {
@@ -96,6 +99,11 @@ class DecideLeaveRequest
             ->where('starts_at', '<', $leaveRequest->end_date->copy()->addDay()->startOfDay())
             ->where('ends_at', '>', $leaveRequest->start_date->copy()->startOfDay())
             ->orderBy('starts_at')->get();
+    }
+
+    private function personOf(LeaveRequest $leaveRequest): Model
+    {
+        return Employee::withoutTeamScope(fn () => Employee::withTrashed()->find($leaveRequest->employee_id)) ?? $leaveRequest;
     }
 
     private function assertBalanceStillCovers(LeaveRequest $request): void

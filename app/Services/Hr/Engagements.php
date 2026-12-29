@@ -10,12 +10,14 @@ use App\Models\Team;
 use App\Models\User;
 use App\Notifications\LifecycleNotification;
 use App\Support\Hr\LocalTime;
+use App\Support\TakeTurns;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Throwable;
 
 /**
  * The rules of contractor engagements (R-32 Phase 6b): who an engagement may sit on, renewal,
@@ -66,6 +68,11 @@ final class Engagements
 
     public function renew(Engagement $engagement, string $newEnd): void
     {
+        TakeTurns::fresh($engagement, fn () => $this->renewNow($engagement, $newEnd));
+    }
+
+    private function renewNow(Engagement $engagement, string $newEnd): void
+    {
         $this->assertActive($engagement);
         $end = Carbon::parse($newEnd);
 
@@ -82,6 +89,11 @@ final class Engagements
     }
 
     public function end(Engagement $engagement, string $reason, ?string $endedOn): void
+    {
+        TakeTurns::fresh($engagement, fn () => $this->endNow($engagement, $reason, $endedOn));
+    }
+
+    private function endNow(Engagement $engagement, string $reason, ?string $endedOn): void
     {
         $this->assertActive($engagement);
         $on = $endedOn ? Carbon::parse($endedOn) : LocalTime::today();
@@ -100,6 +112,11 @@ final class Engagements
 
     public function deliver(EngagementMilestone $milestone): void
     {
+        TakeTurns::fresh($milestone, fn () => $this->deliverNow($milestone));
+    }
+
+    private function deliverNow(EngagementMilestone $milestone): void
+    {
         $this->assertActive($milestone->engagement);
 
         if (! in_array($milestone->status, ['open', 'rejected'], true)) {
@@ -112,6 +129,11 @@ final class Engagements
 
     public function decide(EngagementMilestone $milestone, bool $approve, ?string $note, int $actorId): void
     {
+        TakeTurns::fresh($milestone, fn () => $this->decideNow($milestone, $approve, $note, $actorId));
+    }
+
+    private function decideNow(EngagementMilestone $milestone, bool $approve, ?string $note, int $actorId): void
+    {
         if ($milestone->status !== 'submitted') {
             throw new RuntimeException('Only a delivered milestone can be approved or sent back.');
         }
@@ -122,6 +144,11 @@ final class Engagements
     }
 
     public function move(ContractorInvoice $invoice, string $to, ?string $note, int $actorId): void
+    {
+        TakeTurns::fresh($invoice, fn () => $this->moveNow($invoice, $to, $note, $actorId));
+    }
+
+    private function moveNow(ContractorInvoice $invoice, string $to, ?string $note, int $actorId): void
     {
         if (! in_array($to, ContractorInvoice::MOVES[$invoice->status], true)) {
             throw new RuntimeException('An invoice that is '.strtolower(ContractorInvoice::STATUSES[$invoice->status]).' cannot be marked '.strtolower(ContractorInvoice::STATUSES[$to] ?? $to).'.');
@@ -145,16 +172,49 @@ final class Engagements
         if ($engagement->status !== 'active') {
             throw ValidationException::withMessages(['reference' => 'This engagement has ended. Send the invoice to the business directly.']);
         }
-        if (ContractorInvoice::query()->where('engagement_id', $engagement->id)->where('reference', trim($data['reference']))->exists()) {
-            throw ValidationException::withMessages(['reference' => 'That invoice number is already on this engagement.']);
-        }
         $milestoneId = $data['engagement_milestone_id'] ?? null;
         if ($milestoneId && ! $engagement->milestones()->whereKey($milestoneId)->exists()) {
             throw ValidationException::withMessages(['engagement_milestone_id' => 'Choose one of this engagement\'s milestones.']);
         }
 
+        $this->assertReferenceIsNew($engagement, $data['reference']);
         $stored = $files->put($file, 'contractor-invoices/'.$engagement->team_id, ContractorInvoice::MIMES, ContractorInvoice::MAX_BYTES);
 
+        try {
+            $invoice = TakeTurns::on($engagement, function () use ($engagement, $by, $data, $milestoneId, $stored) {
+                $this->assertReferenceIsNew($engagement, $data['reference']);
+
+                return $this->recordInvoice($engagement, $by, $data, $milestoneId, $stored);
+            });
+        } catch (Throwable $e) {
+            $files->delete($stored['path']); // no invoice points at the file
+
+            throw $e;
+        }
+
+        Notification::send(Team::query()->findOrFail($engagement->team_id)->administrators(), new LifecycleNotification(
+            'A contractor sent an invoice',
+            $invoice->reference.' for '.$engagement->title.' is waiting for approval.',
+            route('contractors.show', $engagement),
+            teamId: $engagement->team_id,
+        ));
+
+        return $invoice;
+    }
+
+    private function assertReferenceIsNew(Engagement $engagement, string $reference): void
+    {
+        if (ContractorInvoice::query()->where('engagement_id', $engagement->id)->where('reference', trim($reference))->exists()) {
+            throw ValidationException::withMessages(['reference' => 'That invoice number is already on this engagement.']);
+        }
+    }
+
+    /**
+     * @param  array{reference: string, amount: string|float, issued_on: string, engagement_milestone_id?: int|null}  $data
+     * @param  array{path: string, name: string, mime: string, size: int, sha256: string}  $stored
+     */
+    private function recordInvoice(Engagement $engagement, User $by, array $data, mixed $milestoneId, array $stored): ContractorInvoice
+    {
         $invoice = new ContractorInvoice;
         $invoice->forceFill([
             'team_id' => $engagement->team_id,
@@ -174,13 +234,6 @@ final class Engagements
             'file_sha256' => $stored['sha256'],
         ])->save();
         Audit::record('invoice.submitted', $invoice, ['reference', 'amount', 'issued_on', 'file'], [], $engagement->team_id);
-
-        Notification::send(Team::query()->findOrFail($engagement->team_id)->administrators(), new LifecycleNotification(
-            'A contractor sent an invoice',
-            $invoice->reference.' for '.$engagement->title.' is waiting for approval.',
-            route('contractors.show', $engagement),
-            teamId: $engagement->team_id,
-        ));
 
         return $invoice;
     }

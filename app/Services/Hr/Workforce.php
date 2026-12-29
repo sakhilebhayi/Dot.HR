@@ -8,8 +8,8 @@ use App\Models\LeaveRequest;
 use App\Models\Shift;
 use App\Models\Timesheet;
 use App\Support\Hr\LocalTime;
+use App\Support\TakeTurns;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
@@ -35,9 +35,7 @@ final class Workforce
             throw new RuntimeException($employee->fullName().' has left the business.');
         }
 
-        DB::transaction(function () use ($shift, $employee) {
-            Employee::query()->whereKey($employee->id)->lockForUpdate()->first();
-
+        TakeTurns::on($employee, function () use ($shift, $employee) {
             $clash = Shift::query()
                 ->whereKeyNot($shift->id)
                 ->whereHas('employees', fn ($q) => $q->whereKey($employee->id))
@@ -66,9 +64,7 @@ final class Workforce
 
     public function clockIn(Employee $employee, int $actorId): AttendanceRecord
     {
-        return DB::transaction(function () use ($employee, $actorId) {
-            Employee::query()->whereKey($employee->id)->lockForUpdate()->first();
-
+        return TakeTurns::on($employee, function () use ($employee, $actorId) {
             if (AttendanceRecord::query()->where('employee_id', $employee->id)->whereNull('clock_out_at')->exists()) {
                 throw new RuntimeException('You are already clocked in.');
             }
@@ -99,7 +95,7 @@ final class Workforce
 
     public function clockOut(Employee $employee): AttendanceRecord
     {
-        return DB::transaction(function () use ($employee) {
+        return TakeTurns::on($employee, function () use ($employee) {
             /** @var AttendanceRecord|null $open */
             $open = AttendanceRecord::query()->where('employee_id', $employee->id)->whereNull('clock_out_at')->lockForUpdate()->first();
 
@@ -144,9 +140,10 @@ final class Workforce
             throw new RuntimeException('One stretch cannot be longer than 24 hours.');
         }
 
-        // EA-9 (N-2): the open-week check and the write are one IMMEDIATE transaction, so a correction can never land
+        // EA-9 (N-2): the open-week check and the write are one turn on the person, so a correction can never land
         // between an approval's recompute and its status change.
-        return DB::transaction(function () use ($employee, $data, $actorId, $existing, $in, $out): AttendanceRecord {
+        return TakeTurns::on($employee, function () use ($employee, $data, $actorId, $existing, $in, $out): AttendanceRecord {
+            $existing?->refresh();
             $this->assertWeekOpen($employee, $in);
             if ($existing) {
                 $this->assertWeekOpen($employee, $existing->clock_in_at);
@@ -197,7 +194,7 @@ final class Workforce
             throw new RuntimeException('That week has not started yet.');
         }
 
-        return DB::transaction(function () use ($employee, $weekStart) {
+        return TakeTurns::on($employee, function () use ($employee, $weekStart) {
             /** @var Timesheet|null $sheet */
             $sheet = Timesheet::query()->where('employee_id', $employee->id)->whereDate('week_start', $weekStart)->lockForUpdate()->first();
 
@@ -239,7 +236,7 @@ final class Workforce
     {
         $submitted = ['worked' => (int) $sheet->worked_minutes, 'overtime' => (int) $sheet->overtime_minutes];
 
-        $final = DB::transaction(function () use ($sheet, $approve, $note, $actorId) {
+        $final = TakeTurns::on($sheet->employee, function () use ($sheet, $approve, $note, $actorId) {
             /** @var Timesheet|null $fresh */
             $fresh = Timesheet::query()->whereKey($sheet->getKey())->lockForUpdate()->first();
 

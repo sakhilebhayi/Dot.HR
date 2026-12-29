@@ -11,6 +11,7 @@ use App\Models\PositionCompetency;
 use App\Models\Team;
 use App\Models\User;
 use App\Notifications\LifecycleNotification;
+use App\Support\TakeTurns;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
@@ -42,6 +43,11 @@ final class Competencies
     /** @param array<int, string|int|null> $levels competency id => level 1-3, or empty to drop it */
     public function setMatrixRow(Position $position, array $levels): void
     {
+        TakeTurns::on($position, fn () => $this->setMatrixRowNow($position, $levels));
+    }
+
+    private function setMatrixRowNow(Position $position, array $levels): void
+    {
         foreach ($levels as $competencyId => $level) {
             $level = (int) $level;
             if ($level === 0) {
@@ -58,6 +64,11 @@ final class Competencies
 
     public function selfAssess(Employee $employee, Competency $competency, int $level, ?string $evidence): CompetencyAssessment
     {
+        return TakeTurns::on($employee, fn () => $this->selfAssessNow($employee, $competency, $level, $evidence));
+    }
+
+    private function selfAssessNow(Employee $employee, Competency $competency, int $level, ?string $evidence): CompetencyAssessment
+    {
         $this->check($employee, $competency, $level);
         $row = $this->row($employee, $competency);
         $row->forceFill(['self_level' => $level, 'self_evidence' => $evidence !== null && trim($evidence) !== '' ? trim($evidence) : null, 'self_at' => now()])->save();
@@ -67,6 +78,11 @@ final class Competencies
     }
 
     public function agree(Employee $employee, Competency $competency, int $level, ?string $note, User $by): CompetencyAssessment
+    {
+        return TakeTurns::on($employee, fn () => $this->agreeNow($employee, $competency, $level, $note, $by));
+    }
+
+    private function agreeNow(Employee $employee, Competency $competency, int $level, ?string $note, User $by): CompetencyAssessment
     {
         $this->check($employee, $competency, $level);
         $row = $this->row($employee, $competency);

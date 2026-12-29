@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\LeaveRequest;
 use App\Models\LeaveType;
+use App\Support\TakeTurns;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -37,10 +38,10 @@ class LeaveTypeController extends Controller
         $team = $request->user()->currentTeam;
         $data = $this->validated($request);
 
-        LeaveType::create($data + [
+        TakeTurns::inBusiness($team->id, fn () => LeaveType::create($data + [
             'team_id' => $team->id,
             'slug' => LeaveType::uniqueSlug($team->id, $data['name']),
-        ]);
+        ]));
 
         return redirect()->route('leave-types.index')->with('status', 'Leave type added.');
     }

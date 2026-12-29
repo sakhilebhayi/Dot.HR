@@ -9,6 +9,7 @@ use App\Models\HiringStep;
 use App\Models\Vacancy;
 use App\Services\Hr\Audit;
 use App\Support\Hr\HrAccess;
+use App\Support\TakeTurns;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,10 +38,14 @@ class HiringSetupController extends Controller
         $access = $this->recruiter($request);
         $data = $request->validate(['stage' => ['required', Rule::in(HiringStep::STAGES)], 'name' => ['required', 'string', 'max:60']]);
 
-        $step = new HiringStep(['stage' => $data['stage'], 'name' => trim($data['name']),
-            'position' => (int) HiringStep::query()->live()->where('stage', $data['stage'])->max('position') + 1]);
-        $step->forceFill(['team_id' => $access->team()->id])->save();
-        Audit::record('hiring.step_added', $step, ['stage', 'name'], [], $access->team()->id);
+        $step = TakeTurns::inBusiness($access->team()->id, function () use ($access, $data) {
+            $step = new HiringStep(['stage' => $data['stage'], 'name' => trim($data['name']),
+                'position' => (int) HiringStep::query()->live()->where('stage', $data['stage'])->max('position') + 1]);
+            $step->forceFill(['team_id' => $access->team()->id])->save();
+            Audit::record('hiring.step_added', $step, ['stage', 'name'], [], $access->team()->id);
+
+            return $step;
+        });
 
         return back()->with('status', '"'.$step->name.'" added under '.Application::STAGES[$step->stage].'.');
     }

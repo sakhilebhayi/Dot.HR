@@ -8,6 +8,7 @@ use App\Services\Hr\PayrollInputs;
 use App\Services\Intelligence\InsightsExport;
 use App\Support\Hr\HrAccess;
 use App\Support\Hr\LocalTime;
+use App\Support\TakeTurns;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -75,15 +76,22 @@ class PayrollController extends Controller
             throw ValidationException::withMessages(['period' => 'Some timesheets, leave or clock-ins in this period are still open. Settle them first, so the figures you sign off are final.']);
         }
 
-        $table = $this->inputs->table($this->inputs->rows($from, $to));
-        $run = new PayrollRun;
-        $run->forceFill([
-            'team_id' => $access->team()->id, 'period_start' => $from->toDateString(), 'period_end' => $to->toDateString(),
-            'people' => count($table), 'inputs_hash' => $this->inputs->fingerprint($table),
-            'note' => filled($data['note'] ?? null) ? trim($data['note']) : null,
-            'signed_off_by' => $request->user()->id, 'signed_off_at' => now(),
-        ])->save();
-        Audit::record('payroll.signed_off', $run, ['period_start', 'period_end', 'people'], [], $access->team()->id);
+        TakeTurns::inBusiness($access->team()->id, function () use ($access, $request, $from, $to, $data) {
+            $table = $this->inputs->table($this->inputs->rows($from, $to));
+            $fingerprint = $this->inputs->fingerprint($table);
+            if ($this->runs($from, $to)->first()?->inputs_hash === $fingerprint) {
+                return; // someone signed off these very figures a moment ago
+            }
+
+            $run = new PayrollRun;
+            $run->forceFill([
+                'team_id' => $access->team()->id, 'period_start' => $from->toDateString(), 'period_end' => $to->toDateString(),
+                'people' => count($table), 'inputs_hash' => $fingerprint,
+                'note' => filled($data['note'] ?? null) ? trim($data['note']) : null,
+                'signed_off_by' => $request->user()->id, 'signed_off_at' => now(),
+            ])->save();
+            Audit::record('payroll.signed_off', $run, ['period_start', 'period_end', 'people'], [], $access->team()->id);
+        });
 
         // The page's own sign-off notice confirms it; no second message.
         return redirect()->route('payroll.index', $this->query($request));
