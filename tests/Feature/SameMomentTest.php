@@ -78,8 +78,10 @@ class SameMomentTest extends TestCase
 
     public function test_erasing_a_person_leaves_the_invitation_of_an_address_that_only_looks_the_same(): void
     {
-        foreach (['jose@example.test', 'josé@example.test'] as $email) {
-            DB::table('team_invitations')->insert(['team_id' => $this->team->id, 'email' => $email, 'role' => 'viewer']);
+        // In two businesses: within one, MariaDB takes the second address for the first.
+        $other = User::factory()->withPersonalTeam()->create()->currentTeam;
+        foreach ([$this->team->id => 'jose@example.test', $other->id => 'josé@example.test'] as $team => $email) {
+            DB::table('team_invitations')->insert(['team_id' => $team, 'email' => $email, 'role' => 'viewer']);
         }
 
         app(ErasePerson::class)(User::factory()->create(['email' => 'jose@example.test']));

@@ -16,7 +16,7 @@ class LeaveRequestFactory extends Factory
 {
     public function definition(): array
     {
-        $start = fake()->dateTimeBetween('-2 months', '+1 month');
+        $start = fake()->dateTimeBetween('-2 months', '+1 month')->setTime(0, 0); // whole days, as the form sends them
 
         return [
             'team_id' => Team::factory(),
