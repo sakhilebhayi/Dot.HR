@@ -179,4 +179,15 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    /**
+     * The account that holds this address, compared letter for letter. MariaDB's own comparison calls "jose@" and "josé@" the same, and an
+     * account must never be given to someone else.
+     */
+    public static function whoHasTheAddress(string $email): ?self
+    {
+        $email = mb_strtolower(trim($email));
+
+        return self::query()->whereRaw('lower(email) = ?', [$email])->get()->first(fn (self $user): bool => mb_strtolower($user->email) === $email);
+    }
 }

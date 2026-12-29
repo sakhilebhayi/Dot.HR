@@ -27,19 +27,19 @@ return new class extends Migration
             $table->foreignId('manager_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('hr_case_id')->nullable()->constrained('hr_cases')->nullOnDelete();
             $table->string('title', 160);
-            $table->text('concern'); // encrypted: what is below standard, with examples
-            $table->text('standard'); // encrypted: what meeting the standard looks like
-            $table->text('support'); // encrypted: the guidance, training or coaching offered
+            $table->mediumText('concern'); // encrypted: what is below standard, with examples
+            $table->mediumText('standard'); // encrypted: what meeting the standard looks like
+            $table->mediumText('support'); // encrypted: the guidance, training or coaching offered
             $table->date('starts_on');
             $table->date('ends_on');
             $table->unsignedSmallInteger('check_in_days')->default(14);
             $table->string('status', 20)->default('draft'); // draft | active | completed | cancelled
             $table->timestamp('shared_at')->nullable();
             $table->timestamp('acknowledged_at')->nullable();
-            $table->text('employee_response')->nullable(); // encrypted
+            $table->mediumText('employee_response')->nullable(); // encrypted
             $table->unsignedTinyInteger('extensions')->default(0);
             $table->string('outcome', 20)->nullable(); // met | not_met
-            $table->text('outcome_notes')->nullable(); // encrypted
+            $table->mediumText('outcome_notes')->nullable(); // encrypted
             $table->timestamp('decided_at')->nullable();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
@@ -64,8 +64,8 @@ return new class extends Migration
             $table->foreignId('team_id')->constrained('teams')->cascadeOnDelete();
             $table->foreignId('improvement_plan_id')->constrained('improvement_plans')->cascadeOnDelete();
             $table->date('held_on');
-            $table->text('notes'); // encrypted, shared with the person
-            $table->text('employee_comment')->nullable(); // encrypted
+            $table->mediumText('notes'); // encrypted, shared with the person
+            $table->mediumText('employee_comment')->nullable(); // encrypted
             $table->timestamp('commented_at')->nullable();
             $table->foreignId('author_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();

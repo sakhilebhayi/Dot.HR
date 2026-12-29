@@ -67,8 +67,8 @@ return new class extends Migration
             $table->string('category', 24);
             $table->string('subject', 160);
             // Encrypted at rest (App\Casts\SensitiveText): requests can carry personal matters.
-            $table->text('body');
-            $table->text('response')->nullable();
+            $table->mediumText('body');
+            $table->mediumText('response')->nullable();
             // open | answered | closed
             $table->string('status', 12)->default('open');
             $table->foreignId('responded_by')->nullable()->constrained('users')->nullOnDelete();

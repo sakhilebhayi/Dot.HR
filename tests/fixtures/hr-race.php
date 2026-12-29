@@ -132,18 +132,18 @@ $uuid = fn (): string => (string) str()->uuid();
 $audits = fn (string $action, int $row): int => DB::table('hr_audit_log')->where('action', $action)->where('subject_id', $row)->count();
 
 for ($round = 1; $round <= 3; $round++) {
-    $owner = User::factory()->create();
+    $owner = User::factory()->create(['email' => 'race-'.$uuid().'@example.test']);
     $team = Team::forceCreate(['user_id' => $owner->id, 'name' => 'Race', 'personal_team' => false, 'infodot_team_uuid' => $uuid()]);
     $owner->forceFill(['current_team_id' => $team->id])->save();
     Auth::setUser($owner->fresh());
     $ids = ['team' => $team->id];
-    $record = fn (string $kind = 'full_time'): Employee => Employee::factory()->create(['team_id' => $team->id, 'position_id' => null, 'employment_type' => $kind]);
+    $record = fn (string $kind = 'full_time'): Employee => Employee::factory()->create(['email' => 'race-'.$uuid().'@example.test', 'team_id' => $team->id, 'position_id' => null, 'employment_type' => $kind]);
 
     $said = six('person', $ids + ['uuid' => $uuid()]);
     $found = DB::table('users')->where('email', "new{$team->id}@example.test")->count();
     $say('one new person signs in on six screens', $round, $found === 1, $said, "{$found} account", 6);
 
-    $people = array_map(fn () => User::factory()->create()->id, range(0, 5));
+    $people = array_map(fn () => User::factory()->create(['email' => 'race-'.$uuid().'@example.test'])->id, range(0, 5));
     $said = six('company', $ids + ['people' => $people, 'uuid' => $new = $uuid()]);
     $made = DB::table('teams')->where('infodot_team_uuid', $new)->get();
     $found = $made->count() === 1 ? 1 + DB::table('team_user')->where('team_id', $made[0]->id)->count() : 0;
@@ -153,7 +153,7 @@ for ($round = 1; $round <= 3; $round++) {
     $found = DB::table('employees')->where('team_id', $team->id)->where('last_name', 'Race')->count();
     $say('one new employee saved six times', $round, $found === 1, $said, "{$found} record", 1);
 
-    $member = User::factory()->create();
+    $member = User::factory()->create(['email' => 'race-'.$uuid().'@example.test']);
     $team->users()->attach($member, ['role' => 'employee']);
     $said = six('link', $ids + ['user' => $member->id, 'employees' => array_map(fn () => $record()->id, range(0, 5))]);
     $found = DB::table('employees')->where('user_id', $member->id)->count();
@@ -185,7 +185,7 @@ for ($round = 1; $round <= 3; $round++) {
     $found = DB::table('leave_requests')->whereIn('id', $asked)->where('status', 'approved')->count();
     $say('six requests of three days approved with five days left', $round, $found === 1, $said, "{$found} approved", 1);
 
-    $candidate = User::factory()->create();
+    $candidate = User::factory()->create(['email' => 'race-'.$uuid().'@example.test']);
     $offers = array_map(function (int $i) use ($team, $candidate, $owner): int {
         $role = Vacancy::forceCreate(['team_id' => $team->id, 'title' => "Welder {$i}", 'description' => 'x', 'work_type' => 'full_time', 'arrangement' => 'on_site', 'pay_basis' => 'undisclosed', 'openings' => 1, 'status' => 'published', 'created_by' => $owner->id]);
         $application = Application::forceCreate(['team_id' => $team->id, 'vacancy_id' => $role->id, 'user_id' => $candidate->id, 'stage' => 'offer', 'stage_changed_at' => now()]);

@@ -39,6 +39,8 @@ purpose (an automatic rollback once made things worse on another Dot app) and pr
 run again, or restore:
 
 - **Database:** `php artisan down; cp ~/dot-hr-db-deploy-<time>.sqlite <DB_DATABASE path>; rm -f <path>-wal <path>-shm; php artisan up`.
+- **Database, once the site runs on MariaDB** (`database=mysql` in the preflight line): the restore point is `~/dot-hr-db-<mode>-<time>.sql.gz`, a
+  whole dump that was read back and checked for every table (newest five kept). `php artisan down; gunzip -c <copy> | mariadb <database>; php artisan up`.
 - **Code and files:** the rollback tar `~/dot-hr-<mode>-<time>.tgz` (newest three kept) over the app folder, then `php artisan up`.
 - **Older data:** InfoDot `backups.yml` archives (`mode=restore-test` proves one restores).
 

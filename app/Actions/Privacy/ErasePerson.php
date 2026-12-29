@@ -45,8 +45,10 @@ class ErasePerson
             DB::table('hr_grants')->where('user_id', $user->id)->delete();
             DB::table('vacancy_hiring_managers')->where('user_id', $user->id)->delete();
             DB::table('team_user')->where('user_id', $user->id)->delete();
-            DB::table('team_invitations')->whereRaw('lower(email) = ?', [mb_strtolower((string) $user->email)])->delete();
-            DB::table('password_reset_tokens')->whereRaw('lower(email) = ?', [mb_strtolower((string) $user->email)])->delete();
+            // Letter for letter: MariaDB calls "jose@" and "josé@" the same, and the other person's rows stay.
+            $address = strtoupper(bin2hex(mb_strtolower((string) $user->email)));
+            DB::table('team_invitations')->whereRaw('hex(lower(email)) = ?', [$address])->delete();
+            DB::table('password_reset_tokens')->whereRaw('hex(lower(email)) = ?', [$address])->delete();
             DB::table('notifications')->where('notifiable_type', $user->getMorphClass())->where('notifiable_id', $user->id)->delete();
             DB::table('sessions')->where('user_id', $user->id)->delete();
             $user->tokens()->delete();

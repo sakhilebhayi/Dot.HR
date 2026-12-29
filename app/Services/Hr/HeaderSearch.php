@@ -12,6 +12,7 @@ use App\Support\Hr\EmailIndex;
 use App\Support\Hr\HrAccess;
 use App\Support\Hr\LocalTime;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The search in the top bar (R-52). One place decides what each kind of person may find, so the box can never show more
@@ -115,7 +116,7 @@ class HeaderSearch
         $query->where(function (Builder $w) use ($like, $access, $term) {
             $w->whereRaw('LOWER(first_name) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(last_name) LIKE ?', [$like])
-                ->orWhereRaw("LOWER(first_name || ' ' || last_name) LIKE ?", [$like]);
+                ->orWhereRaw(self::fullName().' LIKE ?', [$like]);
 
             // The email is encrypted: only an administrator's exact lookup, through the blind index, as the employee list does.
             if ($access->isAdmin() && ($hash = EmailIndex::hash($term))) {
@@ -149,7 +150,7 @@ class HeaderSearch
                 ->whereHas('employee', fn (Builder $e) => $e->where(fn (Builder $n) => $n
                     ->whereRaw('LOWER(first_name) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(last_name) LIKE ?', [$like])
-                    ->orWhereRaw("LOWER(first_name || ' ' || last_name) LIKE ?", [$like])))
+                    ->orWhereRaw(self::fullName().' LIKE ?', [$like])))
                 ->orWhereHas('leaveType', fn (Builder $t) => $t->whereRaw('LOWER(name) LIKE ?', [$like])));
         } elseif ($access->isManager()) {
             // Names only, and only for people who are away: approved leave that has not ended.
@@ -157,7 +158,7 @@ class HeaderSearch
                 ->whereHas('employee', fn (Builder $e) => $e->where(fn (Builder $n) => $n
                     ->whereRaw('LOWER(first_name) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(last_name) LIKE ?', [$like])
-                    ->orWhereRaw("LOWER(first_name || ' ' || last_name) LIKE ?", [$like])));
+                    ->orWhereRaw(self::fullName().' LIKE ?', [$like])));
         } else {
             $mine = $access->employee();
 
@@ -238,5 +239,13 @@ class HeaderSearch
                 'label' => $v->title,
                 'sub' => $v->team->name,
             ])->all());
+    }
+
+    /** First and last name as one text. On MariaDB || means "or". */
+    private static function fullName(): string
+    {
+        return in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)
+            ? "LOWER(CONCAT(first_name, ' ', last_name))"
+            : "LOWER(first_name || ' ' || last_name)";
     }
 }

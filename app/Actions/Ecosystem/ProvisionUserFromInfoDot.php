@@ -47,7 +47,7 @@ class ProvisionUserFromInfoDot
             return $linked;
         }
 
-        $user = User::query()->whereRaw('lower(email) = ?', [$email])->first();
+        $user = User::whoHasTheAddress($email);
 
         if ($user) {
             if ($user->infodot_user_uuid !== null && ($uuid === null || ! hash_equals($user->infodot_user_uuid, $uuid))) {

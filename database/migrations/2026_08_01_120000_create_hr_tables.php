@@ -77,7 +77,7 @@ return new class extends Migration
             // this is exactly the kind of field the aggregation-layer / field-tier
             // work in wiki.md §9 and platforms/dot-hr.md §7 still needs to cover
             // before any leave data could ever be aggregated or exported.
-            $table->text('reason')->nullable();
+            $table->mediumText('reason')->nullable();
 
             $table->enum('status', ['pending', 'approved', 'denied'])->default('pending');
 

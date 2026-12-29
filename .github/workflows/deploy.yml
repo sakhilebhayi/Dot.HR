@@ -304,6 +304,30 @@ jobs:
             rm -f "$HOME/.dot-hr-snapshot.out"
           }
 
+          # The same restore point when the site runs on MariaDB: a dump of the whole database, read back and checked for every table. The script
+          # comes from the release being installed, so it works before the code changes.
+          # Restore: php artisan down; gunzip -c <copy> | mariadb <database>; php artisan up
+          mariadb_copy() {
+            local OUT="$HOME/dot-hr-db-$MODE-$STAMP.sql.gz"
+            if ! ( umask 077; git show "$DEPLOY_SHA:scripts/deploy/mariadb-copy.php" | DEPLOY_PATH="$DEPLOY_PATH" OUT="$OUT" $PHP ); then
+              rm -f "$OUT"
+              $PHP artisan up || true
+              echo "::error::The MariaDB restore point could not be taken (see above). The site was brought back up on the previous release; nothing was changed."; exit 1
+            fi
+            chmod 600 "$OUT"
+            ls -1t "$HOME"/dot-hr-db-*.sql.gz | tail -n +6 | xargs -r rm -f
+            echo "== Database restore point: $OUT ($(du -h "$OUT" | cut -f1))  [restore: php artisan down; gunzip -c it into the database; php artisan up]"
+          }
+
+          # No release without a restore point: a kind of database nobody copies here stops the deploy.
+          restore_point() {
+            case "$DBC" in
+              sqlite) sqlite_snapshot ;;
+              mysql|mariadb) mariadb_copy ;;
+              *) $PHP artisan up || true; echo "::error::DB_CONNECTION is '$DBC': this deploy cannot copy that database, so nothing was changed."; exit 1 ;;
+            esac
+          }
+
           # Git hooks on the host never run during a release. The Forms host's old
           # checkout carried a Git LFS post-checkout hook but no git-lfs, so its
           # first adopt died on `git checkout` AFTER maintenance mode started.
@@ -354,7 +378,7 @@ jobs:
               echo "::error::$DEPLOY_PATH is not a git checkout yet. Run drift.yml, read it, then run this workflow once with confirm=adopt."; exit 1
             fi
             $PHP artisan down --retry=30 || true
-            sqlite_snapshot
+            restore_point
             git init -q
             git remote add origin "$REPO_URL"
             git fetch -q origin main
@@ -386,7 +410,7 @@ jobs:
               echo "::error::main moved since this run started (now $(git rev-parse --short origin/main), tested ${DEPLOY_SHA:0:7}). Nothing was changed; run the workflow again."; exit 1
             fi
             $PHP artisan down --retry=30 || true
-            sqlite_snapshot
+            restore_point
             git reset --hard "$DEPLOY_SHA"
             git checkout -q -B main "$DEPLOY_SHA"
           fi

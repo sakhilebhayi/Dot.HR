@@ -33,7 +33,7 @@ class EmployeeFactory extends Factory
             'employment_type' => fake()->randomElement(['full_time', 'part_time', 'contractor']),
             // "On leave" is computed from approved leave, never stored: see onLeave().
             'status' => 'active',
-            'start_date' => fake()->dateTimeBetween('-4 years', '-1 month'),
+            'start_date' => fake()->dateTimeBetween('-4 years', '-1 month')->format('Y-m-d'), // a day, as the form sends it
             'end_date' => null,
             'created_by' => null,
         ];
