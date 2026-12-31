@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Dot.HR — the register for everyone who works here</title>
     <meta name="description" content="Hiring, onboarding, shifts, timesheets, leave, reviews and training for South African businesses, with a public careers page. People are described in words, never ranked.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Dot.HR">
+    <meta property="og:title" content="Dot.HR: the register for everyone who works here">
+    <meta property="og:description" content="Hiring, onboarding, shifts, timesheets, leave, reviews and training for South African businesses, with a public careers page. People are described in words, never ranked.">
+    <meta property="og:url" content="{{ url('/') }}">
+    @include('partials.share-image')
 
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16x16.png') }}">
